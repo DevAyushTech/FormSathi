@@ -46,8 +46,10 @@ def upload(file:UploadFile,service:Service,user:CurrentUser):
         return metadata
     record=service.repository.get(metadata.document_id)
     path=f"{user.user_id}/{metadata.document_id}/{metadata.original_filename}"
+    uploaded_to_storage=False
     try:
         storage_upload(user,path,data,file.content_type or "application/octet-stream")
+        uploaded_to_storage=True
         payload=record.model_dump(mode="json")
         db_request(user,"documents","POST","",{
             "id":str(metadata.document_id),"owner_id":user.user_id,
@@ -59,6 +61,9 @@ def upload(file:UploadFile,service:Service,user:CurrentUser):
             "document_payload":payload
         })
     except Exception:
+        if uploaded_to_storage:
+            try: storage_delete(user,path)
+            except Exception: pass
         service.delete(metadata.document_id)
         raise
     return metadata

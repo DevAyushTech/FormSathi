@@ -16,6 +16,9 @@ jobs:
           cache-dependency-path: backend/requirements-dev.txt
       - name: Install backend dependencies
         run: pip install -r backend/requirements-dev.txt
+      - name: Compile backend Python files
+        working-directory: backend
+        run: python -m compileall -q app
       - name: Run backend tests
         working-directory: backend
         env:

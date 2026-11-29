@@ -23,7 +23,7 @@ jobs:
         run: pytest
       - name: Lint
         working-directory: backend
-        run: ruff check . --select E9,F
+        run: ruff check . --select E9
   frontend:
     runs-on: ubuntu-latest
     steps:

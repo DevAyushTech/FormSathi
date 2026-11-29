@@ -1,7 +1,7 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'https://formsathi-api.onrender.com').replace(/\/$/, '')
 import { getSession, signIn, signUp, signOut, authHeaders } from '../auth.js'
 
-const conversation = []
+const conversation = []\nlet chatSessionId = null
 
 async function api(path, options = {}) {
   const response = await fetch(API_BASE + path, { ...options, headers: { ...(options.headers || {}), ...(options.auth ? await authHeaders() : {}) } })
@@ -117,9 +117,9 @@ export async function render() {
     thread.scrollTop=thread.scrollHeight
     setBusy(form,input,true)
     try {
-      const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-12)})})
+      const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-12),session_id:chatSessionId})})
       pending.remove()
-      renderAssistant(thread,result.reply,result.sources||[])
+      chatSessionId=result.session_id||chatSessionId\n      renderAssistant(thread,result.reply,result.sources||[])
       conversation.push({role:'assistant',content:result.reply})
     } catch(error) {
       pending.remove()
@@ -135,7 +135,7 @@ export async function render() {
   thread.addEventListener('click',e=>{const btn=e.target.closest('.prompt-card');if(btn){input.value=btn.firstChild.textContent.trim();input.focus({preventScroll:true})}})
   form.addEventListener('submit',e=>{e.preventDefault();const text=input.value.trim();if(!text)return;input.value='';input.style.height='auto';send(text)})
   input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,150)+'px'})
-  document.getElementById('new-chat').addEventListener('click',()=>render())
+  document.getElementById('new-chat').addEventListener('click',()=>{conversation.length=0;chatSessionId=null;render()})
   document.getElementById('attach-btn').addEventListener('click',()=>document.getElementById('chat-file').click())
   const noticeAuth=()=>{authBox.scrollIntoView({behavior:'smooth',block:'center'});authBox.style.border='1px solid #a87542';authBox.textContent='Please sign in above to upload and analyze a private document.'}
   document.getElementById('chat-file').addEventListener('change',async e=>{

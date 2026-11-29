@@ -9,7 +9,8 @@
   <link rel="icon" type="image/png" href="/formsathi-icon.png">
   <link rel="shortcut icon" href="/favicon.ico">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- Local system fonts avoid render-blocking external font requests. -->
+  <link rel="preload" as="image" href="/images/hero-government.jpg" fetchpriority="high">
 </head>
 <body>
   <div class="atmosphere" aria-hidden="true"></div>

@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     ai_response_timeout_seconds: float = Field(default=120, gt=0, le=600)
     ai_max_retries: int = Field(default=1, ge=0, le=3)
     ai_concurrent_requests: int = Field(default=1, ge=1, le=8)
-    ai_max_output_tokens: int = Field(default=3072, ge=256, le=16384)
+    ai_max_output_tokens: int = Field(default=4096, ge=256, le=16384)
     ai_reasoning_effort: Literal["low", "medium", "high"] | None = None
     ai_temperature: float | None = Field(default=None, ge=0, le=2)
     ai_max_input_chars: int = Field(default=1000000, gt=0, le=5000000)

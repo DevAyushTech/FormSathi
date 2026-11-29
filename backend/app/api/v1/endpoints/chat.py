@@ -6,7 +6,7 @@ from typing import Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field\nfrom uuid import UUID, uuid4\nfrom app.core.auth import OptionalUser\nfrom app.core.user_data import db_request
 
 from app.config import settings
 
@@ -79,7 +79,7 @@ def _find_sources(query: str) -> list[dict]:
         return []
 
 @router.post("", response_model=ChatResponse)
-async def chat(payload: ChatRequest, request: Request):
+async def chat(payload: ChatRequest, request: Request, user: OptionalUser):
     ip=request.client.host if request.client else "unknown"
     if not _rate_allowed(ip):
         raise HTTPException(status_code=429,detail="Rate limit reached. Please wait before trying again.")
@@ -112,7 +112,7 @@ async def chat(payload: ChatRequest, request: Request):
         data=response.json()
         reply=data["choices"][0]["message"]["content"]
         if not isinstance(reply,str) or not reply.strip(): raise ValueError("Empty response")
-        return ChatResponse(reply=reply.strip(),model=c.ai_model,sources=source_items)
+        saved_session=None\n        if user:\n            try:\n                saved_session=payload.session_id or uuid4()\n                if payload.session_id:\n                    owned=db_request(user,\"chat_sessions\",\"GET\",f\"id=eq.{payload.session_id}&select=id\")\n                    if not owned: raise HTTPException(404,detail=\"Conversation not found.\")\n                else:\n                    title=payload.messages[-1].content[:80]\n                    db_request(user,\"chat_sessions\",\"POST\",\"\",{\"id\":str(saved_session),\"owner_id\":user.user_id,\"title\":title})\n                db_request(user,\"chat_messages\",\"POST\",\"\",[{\"session_id\":str(saved_session),\"owner_id\":user.user_id,\"role\":\"user\",\"content\":payload.messages[-1].content},{\"session_id\":str(saved_session),\"owner_id\":user.user_id,\"role\":\"assistant\",\"content\":reply.strip()}])\n                db_request(user,\"chat_sessions\",\"PATCH\",f\"id=eq.{saved_session}\",{\"updated_at\":\"now()\"})\n            except Exception:\n                saved_session=None\n        return ChatResponse(reply=reply.strip(),model=c.ai_model,sources=source_items,session_id=saved_session)
     except HTTPException:
         raise
     except (httpx.TimeoutException,httpx.TransportError):

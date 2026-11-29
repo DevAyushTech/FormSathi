@@ -1,4 +1,5 @@
 from typing import Annotated
+import logging
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
 from fastapi.routing import APIRoute
@@ -8,6 +9,8 @@ from app.core.document_errors import DocumentTooLarge
 from app.core.user_data import db_request, storage_upload, storage_delete
 from app.schemas.documents import DocumentContent, DocumentMetadata
 from app.services.documents import DocumentService, document_service
+
+logger=logging.getLogger('formsathi.upload')
 
 class BoundedMultipartRoute(APIRoute):
     """Bound request body before multipart parsing."""
@@ -37,20 +40,29 @@ def _owned(user,document_id:UUID):
 
 @router.post("/upload",status_code=201)
 def upload(file:UploadFile,service:Service,user:CurrentUser):
+    logger.info('Upload request received: user=%s filename=%s content_type=%s size=%s',user.user_id,file.filename,file.content_type,file.size)
     limit=service.config.max_upload_size_bytes
     if file.size is not None and file.size>limit: raise DocumentTooLarge()
     data=file.file.read(limit+1)
     if len(data)>limit: raise DocumentTooLarge()
-    metadata=service.upload(data,file.filename or "",file.content_type)
+    try:
+        metadata=service.upload(data,file.filename or "",file.content_type)
+        logger.info('Local document processing completed: document_id=%s status=%s',metadata.document_id,metadata.processing_status)
+    except Exception:
+        logger.exception('Local document processing failed for filename=%s',file.filename)
+        raise
     if settings.environment == "test":
         return metadata
     record=service.repository.get(metadata.document_id)
     path=f"{user.user_id}/{metadata.document_id}/{metadata.original_filename}"
     uploaded_to_storage=False
     try:
+        logger.info('Uploading to Supabase Storage: path=%s bytes=%s',path,len(data))
         storage_upload(user,path,data,file.content_type or "application/octet-stream")
         uploaded_to_storage=True
+        logger.info('Supabase Storage upload succeeded: document_id=%s',metadata.document_id)
         payload=record.model_dump(mode="json")
+        logger.info('Saving document metadata to Supabase: document_id=%s',metadata.document_id)
         db_request(user,"documents","POST","",{
             "id":str(metadata.document_id),"owner_id":user.user_id,
             "original_filename":metadata.original_filename,"mime_type":file.content_type or "application/octet-stream",
@@ -61,6 +73,7 @@ def upload(file:UploadFile,service:Service,user:CurrentUser):
             "document_payload":payload
         })
     except Exception:
+        logger.exception('Document persistence failed: document_id=%s storage_uploaded=%s',metadata.document_id,uploaded_to_storage)
         if uploaded_to_storage:
             try: storage_delete(user,path)
             except Exception: pass

@@ -32,7 +32,7 @@ def _owned(user,document_id:UUID):
     rows=db_request(user,"documents","GET",f"id=eq.{document_id}&select=*")
     if not rows: raise HTTPException(status_code=404,detail="Document not found.")
     row=rows[0]
-    if row.get("user_id")!=user.user_id: raise HTTPException(status_code=404,detail="Document not found.")
+    if row.get("owner_id")!=user.user_id: raise HTTPException(status_code=404,detail="Document not found.")
     return row
 
 @router.post("/upload",status_code=201)
@@ -52,10 +52,10 @@ def upload(file:UploadFile,service:Service,user:CurrentUser):
         uploaded_to_storage=True
         payload=record.model_dump(mode="json")
         db_request(user,"documents","POST","",{
-            "id":str(metadata.document_id),"user_id":user.user_id,
+            "id":str(metadata.document_id),"owner_id":user.user_id,
             "original_filename":metadata.original_filename,"mime_type":file.content_type or "application/octet-stream",
-            "file_size_bytes":metadata.file_size,"storage_path":path,
-            "status":metadata.processing_status,
+            "file_size":metadata.file_size,"storage_path":path,
+            "processing_status":metadata.processing_status,
             "extracted_text":"\n".join(p.extracted_text for p in record.pages),
             
             "document_payload":payload

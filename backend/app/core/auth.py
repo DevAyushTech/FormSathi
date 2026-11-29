@@ -32,3 +32,10 @@ def get_authenticated_user(credentials: Annotated[HTTPAuthorizationCredentials |
 
 CurrentUser = Annotated[AuthenticatedUser, Depends(get_authenticated_user)]
 
+
+def get_optional_user(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)]) -> AuthenticatedUser | None:
+    if credentials is None:
+        return None
+    return get_authenticated_user(credentials)
+
+OptionalUser = Annotated[AuthenticatedUser | None, Depends(get_optional_user)]

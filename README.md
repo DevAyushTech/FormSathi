@@ -35,7 +35,7 @@ It helps users move from a document full of bureaucracy to a structured view of:
 - 📝 **Application guidance** — extract application methods, required information and deadlines when available.
 - 🔎 **Evidence-first answers** — keep extracted facts linked to the source page and supporting text.
 - 📄 **Document intelligence** — upload PDF and image documents and extract readable content.
-- 🤖 **AI-assisted analysis** — opt-in analysis of extracted text using a configured compatible AI provider.
+- 🤖 **AI conversational assistant** — chat through a citizen-safe, configurable AI endpoint.\n- 🤖 **AI-assisted document analysis** — opt-in analysis of extracted text using a configured compatible AI provider.
 
 > **Principle:** AI should explain the source—not invent government rules. Evidence and uncertainty stay visible.
 
@@ -118,7 +118,7 @@ sequenceDiagram
 | Web application | **Vercel** | [form-sathi-eta.vercel.app](https://form-sathi-eta.vercel.app/) |
 | Backend API | **Render** | [formsathi-api.onrender.com](https://formsathi-api.onrender.com/) |
 | API health | FastAPI | [Health endpoint](https://formsathi-api.onrender.com/api/v1/health) |
-| Interactive API docs | Swagger UI | [OpenAPI docs](https://formsathi-api.onrender.com/docs) |
+| Conversational endpoint | POST `/api/v1/chat` | Citizen-safe AI chat |\n| Interactive API docs | Swagger UI | [OpenAPI docs](https://formsathi-api.onrender.com/docs) |
 | Alternative API docs | ReDoc | [ReDoc](https://formsathi-api.onrender.com/redoc) |
 
 ---
@@ -234,7 +234,7 @@ Use the local URL printed by Vite.
 
 ---
 
-## 🧪 Quality checks
+## 🧪 Quality checks\n\nGitHub Actions runs backend tests/lint and the Vite production build on pushes and pull requests.
 
 From the backend directory:
 

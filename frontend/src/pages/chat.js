@@ -10,7 +10,7 @@ async function api(path, options = {}) {
   return data
 }
 
-function renderAssistant(thread, text) {
+function renderAssistant(thread, text, sources = []) {
   const wrap = document.createElement('div')
   wrap.className = 'chat-unavailable-message'
   const mark = document.createElement('div')
@@ -109,7 +109,7 @@ export async function render() {
     try {
       const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-12)})})
       pending.remove()
-      renderAssistant(thread,result.reply)
+      renderAssistant(thread,result.reply,result.sources||[])
       conversation.push({role:'assistant',content:result.reply})
     } catch(error) {
       pending.remove()

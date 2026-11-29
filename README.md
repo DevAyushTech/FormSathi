@@ -71,7 +71,7 @@ flowchart TD
       Analysis --> Evidence["Evidence & Schema Validation"]
     end
 
-    UI -->|Upload · Retrieve · Analyze| Documents
+    UI -->|Upload · Retrieve · Analyze · JWT| Documents
     UI -->|Health / API calls| Root
     Evidence --> Response["Structured Results + Citations + Warnings"]
     Response --> UI
@@ -255,9 +255,9 @@ FormSathi is a prototype and **not an official government service**.
 - Analysis is opt-in; uploading a document does not automatically call an AI provider.
 - Choose an AI provider appropriate for the sensitivity of the submitted document.
 - Extracted evidence establishes traceability, not guaranteed semantic correctness.
-- The current backend uses local binary and JSON persistence; this is not yet production-grade secure storage.
+- Original documents and extracted payloads are stored in a private Supabase bucket and RLS-protected tables. Authenticated chat sessions and analysis records are stored in Supabase.
 - Supabase Auth is used for document workflows; document ownership is enforced through RLS-scoped requests. The Supabase SQL migrations must be applied to the deployed project before those workflows work.\n- Original uploads are stored in a private Supabase Storage bucket; extracted page payloads and analysis records are stored in Supabase.\n- Analysis execution still uses local temporary working files on the API instance; this is only a processing cache, not the system of record.\n- Encryption-at-rest is delegated to the hosting/storage provider; background processing and recovery are not yet implemented.
-- Render's filesystem may be ephemeral; do not upload sensitive documents to the deployed prototype.
+- The API's local processing cache is ephemeral; durable originals and extracted payloads are stored in Supabase. Avoid uploading highly sensitive documents until the product's security review is complete.
 - Scheme eligibility and application decisions must be confirmed with the official government source or department.
 
 **Never commit secrets.** Keep API keys and private environment values in deployment settings or a local `.env` file excluded from Git.
@@ -266,7 +266,7 @@ FormSathi is a prototype and **not an official government service**.
 
 ## 🗺️ Roadmap
 
-- [ ] Secure authentication and per-user document ownership
+- [x] Supabase authentication and per-user document ownership\n- [x] Private Supabase document storage and RLS\n- [x] Persist document analyses and authenticated chat history\n- [x] Official government source portal catalog and retrieval
 - [ ] Persistent object storage and database-backed metadata
 - [ ] Production-grade encrypted document storage
 - [ ] Background processing, retry and recovery

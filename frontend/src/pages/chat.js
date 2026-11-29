@@ -62,8 +62,8 @@ export async function render() {
       <aside class="chat-sidebar">
         <a class="chat-brand" href="/" aria-label="FormSathi home"><span class="brand-mark">F</span><span>FormSathi</span></a>
         <button class="new-chat-btn" id="new-chat"><span>＋</span> New chat</button>
-        <button class="sidebar-item" id="history-toggle">◷ <span>Saved conversations</span></button>
-        <div id="chat-history" class="chat-history-list" hidden></div>
+        <div class="sidebar-item history-heading">◷ <span>Recent chats</span></div>
+        <div id="chat-history" class="chat-history-list"><div class="history-loading">Loading chats…</div></div>
         <div class="sidebar-label">YOUR GUIDE</div>
         <a class="sidebar-item active" href="/chat">⌕ <span>Scheme discovery</span></a>
         <a class="sidebar-item" href="/how-it-works">▤ <span>How it works</span></a>
@@ -113,9 +113,8 @@ export async function render() {
   }
   showAuth()
   const historyBox=document.getElementById('chat-history')
-  const historyToggle=document.getElementById('history-toggle')
-  const loadHistory=async()=>{try{const data=await api('/api/v1/chat/sessions',{auth:true});historyBox.innerHTML='';(data.sessions||[]).forEach(s=>{const b=document.createElement('button');b.className='sidebar-item';b.textContent=s.title||'Saved conversation';b.onclick=async()=>{try{const d=await api('/api/v1/chat/sessions/'+s.id,{auth:true});conversation.splice(0,conversation.length,...(d.messages||[]).map(m=>({role:m.role,content:m.content})));chatSessionId=s.id;documentContext='';persistChat();render();}catch(err){historyBox.textContent='Could not load conversation: '+err.message}};historyBox.append(b)})}catch(e){historyBox.textContent='Sign in to load saved conversations.'}}
-  historyToggle.addEventListener('click',()=>{historyBox.hidden=!historyBox.hidden;if(!historyBox.hidden)loadHistory()})
+  const loadHistory=async()=>{try{const data=await api('/api/v1/chat/sessions',{auth:true});historyBox.innerHTML='';const sessions=data.sessions||[];if(!sessions.length){historyBox.innerHTML='<div class="history-empty">No saved chats yet.</div>';return}sessions.forEach(s=>{const b=document.createElement('button');b.className='sidebar-item history-chat';b.title=s.title||'Saved conversation';b.textContent=s.title||'Saved conversation';b.onclick=async()=>{try{const d=await api('/api/v1/chat/sessions/'+s.id,{auth:true});conversation.splice(0,conversation.length,...(d.messages||[]).map(m=>({role:m.role,content:m.content})));chatSessionId=s.id;documentContext='';persistChat();render();}catch(err){historyBox.textContent='Could not load conversation: '+err.message}};historyBox.append(b)})}catch(e){historyBox.innerHTML='<div class="history-empty">Sign in to load saved chats.</div>'}}
+  loadHistory()
   if(conversation.length){document.getElementById('chat-welcome')?.remove();conversation.forEach(m=>m.role==='user'?renderUser(thread,m.content):renderAssistant(thread,m.content));thread.scrollTop=thread.scrollHeight}
 
   const send = async (text) => {

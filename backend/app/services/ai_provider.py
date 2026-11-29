@@ -115,10 +115,14 @@ class CompatibleAI:
         endpoint = (
             base if base.endswith("/chat/completions") else base + "/chat/completions"
         )
+        # Keep provider calls bounded. Some compatible gateways accept a large
+        # phase timeout but stall indefinitely while generating long JSON responses.
         timeout = httpx.Timeout(
-            c.ai_timeout_seconds,
+            c.ai_response_timeout_seconds,
             connect=c.ai_connect_timeout_seconds,
             read=c.ai_response_timeout_seconds,
+            write=min(c.ai_response_timeout_seconds, 30.0),
+            pool=10.0,
         )
         serialized_request = json.dumps(body, ensure_ascii=False).encode()
         note(

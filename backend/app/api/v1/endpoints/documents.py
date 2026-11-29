@@ -84,5 +84,9 @@ def delete(document_id:UUID,service:Service,user:CurrentUser):
     try: storage_delete(user,row["storage_path"])
     except Exception: raise
     db_request(user,"documents","DELETE",f"id=eq.{document_id}")
-    service.delete(document_id)
+    try:
+        service.delete(document_id)
+    except Exception:
+        # Render instances may not have the temporary processing cache for this upload.
+        pass
     return Response(status_code=204)

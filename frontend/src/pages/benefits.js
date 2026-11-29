@@ -180,4 +180,29 @@ export async function render() {
       </div>
     </section>
   `
+  const searchForm=document.getElementById('scheme-search-form')
+  const searchInput=document.getElementById('scheme-search')
+  const results=document.getElementById('scheme-catalog-results')
+  const loadCatalog=async(q='')=>{
+    results.textContent='Loading…'
+    try{
+      const base=(import.meta.env.VITE_API_BASE_URL||'https://formsathi-api.onrender.com').replace(/\/$/,'')
+      const response=await fetch(base+'/api/v1/schemes/catalog'+(q?'?q='+encodeURIComponent(q):''))
+      const data=await response.json()
+      if(!response.ok)throw new Error(data.detail||'Catalog unavailable')
+      results.innerHTML=''
+      if(!data.items.length){results.textContent='No portals matched. Try a broader search.';return}
+      data.items.forEach(item=>{
+        const card=document.createElement('article');card.className='scheme-source-card'
+        const h=document.createElement('h3');h.textContent=item.title
+        const p=document.createElement('p');p.textContent=item.description
+        const a=document.createElement('a');a.href=item.official_url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Visit official portal ↗'
+        const small=document.createElement('small');small.textContent=item.source_owner+' · Catalog verified '+item.verified_at
+        card.append(h,p,a,small);results.append(card)
+      })
+    }catch(error){results.textContent='Official portal catalog is temporarily unavailable. Please try again later.'}
+  }
+  searchForm.addEventListener('submit',event=>{event.preventDefault();loadCatalog(searchInput.value.trim())})
+  loadCatalog()
+
 }

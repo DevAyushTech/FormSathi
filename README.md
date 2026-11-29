@@ -1,12 +1,205 @@
-# FormSaathi
+<div align="center">
 
-FormSaathi is a government benefits and application navigator. Phase 3 extracts cited scheme information from the pages stored by Phase 2. The health endpoint checks that the API is serving requests; it does not probe OCR, storage or AI.
+# FormSathi 🇮🇳
+### Government Benefits, Made Understandable.
 
-## Run locally (Windows PowerShell)
+**A citizen-first navigator that turns confusing government scheme documents into clear, evidence-backed guidance.**
 
-Prerequisites: Python 3.12 with the Windows Python launcher, PowerShell, and internet access to install packages. No AWS credentials or other service accounts are needed.
+<p>
+  <a href="https://form-sathi-eta.vercel.app/"><strong>🌐 Live Web App</strong></a> ·
+  <a href="https://formsathi-api.onrender.com/"><strong>⚙️ Live API</strong></a> ·
+  <a href="https://formsathi-api.onrender.com/docs"><strong>📚 API Docs</strong></a> ·
+  <a href="https://github.com/sonalisharmas2006-oss/FormSathi"><strong>💻 Source Code</strong></a>
+</p>
 
-From the repository root:
+![Frontend](https://img.shields.io/badge/Frontend-Vercel-black?logo=vercel)
+![Backend](https://img.shields.io/badge/API-Render-46E3B7?logo=render)
+![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi)
+![Status](https://img.shields.io/badge/Project-Prototype%20%7C%20Hackathon-orange)
+
+</div>
+
+---
+
+## ✨ The problem
+
+Government benefits and welfare schemes can be life-changing—but their information is often buried in long PDFs, complex language, eligibility conditions, forms, deadlines and scattered instructions.
+
+**FormSathi is designed to make that information easier to understand and act on.**
+
+It helps users move from a document full of bureaucracy to a structured view of:
+- 🧭 **Scheme identification** — understand what a document or scheme is about.
+- 👤 **Eligibility clues** — surface requirements and conditions stated in the source.
+- 💰 **Benefits** — identify financial and non-financial assistance described in the document.
+- 📝 **Application guidance** — extract application methods, required information and deadlines when available.
+- 🔎 **Evidence-first answers** — keep extracted facts linked to the source page and supporting text.
+- 📄 **Document intelligence** — upload PDF and image documents and extract readable content.
+- 🤖 **AI-assisted analysis** — opt-in analysis of extracted text using a configured compatible AI provider.
+
+> **Principle:** AI should explain the source—not invent government rules. Evidence and uncertainty stay visible.
+
+---
+
+## 🏗️ System architecture
+
+The architecture below reflects the current codebase and deployment topology. The frontend and API are deployed separately; document processing and analysis are handled by the FastAPI backend.
+
+```mermaid
+flowchart TD
+    Citizen["👤 Citizen / User"] --> Web["FormSathi Web App"]
+    Web -->|HTTPS| Vercel["Vercel · Frontend Hosting"]
+    Vercel --> UI["Responsive UI · Multi-page Vite App"]
+    UI --> Router["Client-side Router"]
+    Router --> Pages["Home · Benefits · About · Safety · Chat"]
+    UI -->|REST / JSON| Render["Render · FastAPI Service"]
+    
+    subgraph API["Backend · FastAPI"]
+      Render --> Root["Root & Health Endpoints"]
+      Render --> V1["API v1 Router"]
+      V1 --> Documents["Document API"]
+      Documents --> Validation["File Validation & Limits"]
+      Validation --> Extraction["Document Extraction Service"]
+      Extraction --> PDF["PDF Text Extraction"]
+      Extraction --> OCR["OCR Fallback · Tesseract"]
+      Extraction --> Repository["Document Repository"]
+      Repository --> Storage["Local File + JSON Storage"]
+      Documents --> Analysis["Opt-in Analysis Endpoint"]
+      Analysis --> Chunking["Page-aware Chunking"]
+      Chunking --> AIAdapter["AI Provider Adapter"]
+      AIAdapter --> Provider["Compatible AI Provider"]
+      Analysis --> Evidence["Evidence & Schema Validation"]
+    end
+
+    UI -->|Upload · Retrieve · Analyze| Documents
+    UI -->|Health / API calls| Root
+    Evidence --> Response["Structured Results + Citations + Warnings"]
+    Response --> UI
+    Config["Environment Configuration"] -.-> API
+    Supabase["Supabase Configuration · Integration Not Yet Wired"] -.-> Config
+```
+
+### Request lifecycle
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as FormSathi Frontend
+    participant API as FastAPI
+    participant Extract as Extraction Pipeline
+    participant Repo as Document Repository
+    participant AI as AI Provider
+
+    User->>UI: Upload PDF / image
+    UI->>API: POST /api/v1/documents/upload
+    API->>API: Validate type, signature, size & content
+    API->>Extract: Extract page text
+    Extract->>Extract: PDF text → OCR fallback when needed
+    Extract->>Repo: Persist original + metadata + page text
+    Repo-->>API: Document metadata
+    API-->>UI: Document ID + processing status
+
+    User->>UI: Request analysis
+    UI->>API: POST /documents/{id}/analyze
+    API->>Repo: Load extracted pages
+    Repo-->>API: Page text + source metadata
+    API->>AI: Bounded, page-aware chunks (opt-in)
+    AI-->>API: Structured candidate facts
+    API->>API: Validate schema + evidence against source
+    API-->>UI: Facts, citations, warnings & analysis status
+```
+
+---
+
+## 🚀 Live deployment
+
+| Layer | Platform | URL |
+|---|---|---|
+| Web application | **Vercel** | [form-sathi-eta.vercel.app](https://form-sathi-eta.vercel.app/) |
+| Backend API | **Render** | [formsathi-api.onrender.com](https://formsathi-api.onrender.com/) |
+| API health | FastAPI | [Health endpoint](https://formsathi-api.onrender.com/api/v1/health) |
+| Interactive API docs | Swagger UI | [OpenAPI docs](https://formsathi-api.onrender.com/docs) |
+| Alternative API docs | ReDoc | [ReDoc](https://formsathi-api.onrender.com/redoc) |
+
+---
+
+## 🧠 How it works
+
+### 1 · Upload
+A user uploads a supported document: PDF, JPG, JPEG or PNG. The service validates its extension, MIME type, file signature, size, dimensions and readability before accepting it.
+
+### 2 · Extract
+- PDFs: extract selectable text page-by-page.
+- Low-text PDF pages: attempt OCR fallback when configured and available.
+- Images: OCR extracts a text page.
+- Page numbers and extraction methods are retained.
+
+### 3 · Analyze (explicitly requested)
+The user can request analysis of an uploaded document. Readable text is divided into bounded, page-aware chunks and sent to the configured AI provider.
+
+### 4 · Validate & return
+Structured results are checked against the response schema and source text. Evidence records preserve source document ID, page number, quoted text and verification metadata. Partial results and warnings are represented rather than silently treated as complete.
+
+---
+
+## 🛠️ Technology
+
+| Area | Stack |
+|---|---|
+| Frontend | Vite · JavaScript · HTML · CSS |
+| API | Python · FastAPI · Pydantic |
+| API design | REST · OpenAPI · Swagger · ReDoc |
+| Document processing | PyMuPDF · image validation · OCR pipeline |
+| OCR | Tesseract (optional/configurable) |
+| AI | Configurable OpenAI-compatible provider adapter |
+| Persistence (current) | Local originals + JSON records |
+| Deployment | Vercel (frontend) · Render (API) |
+| Testing & quality | Pytest · Ruff |
+
+---
+
+## 📁 Repository map
+
+```text
+FormSathi/
+├── frontend/
+│   ├── *.html
+│   ├── src/
+│   │   ├── components/
+│   │   ├── pages/
+│   │   ├── router.js
+│   │   └── style.css
+│   └── vercel.json
+├── backend/
+│   ├── app/
+│   │   ├── api/
+│   │   │   └── v1/
+│   │   │       └── endpoints/
+│   │   ├── core/
+│   │   ├── repositories/
+│   │   ├── schemas/
+│   │   ├── services/
+│   │   └── utils/
+│   ├── tests/
+│   ├── requirements.txt
+│   └── .env.example
+├── docs/
+│   └── architecture/
+├── scripts/
+└── README.md
+```
+
+---
+
+## ⚡ Run locally
+
+### Prerequisites
+- Python 3.12
+- Windows PowerShell (commands below) or a compatible shell
+- Internet access to install dependencies
+- Optional: Tesseract OCR for scanned documents
+
+### Backend
 
 ```powershell
 cd backend
@@ -17,138 +210,84 @@ Copy-Item .env.example .env
 uvicorn app.main:app --reload
 ```
 
-The development requirements include runtime requirements. For runtime only, install `-r requirements.txt` instead. If activation is restricted, use `.\.venv\Scripts\python.exe -m pip` and `.\.venv\Scripts\python.exe -m uvicorn` directly. Stop the server with Ctrl+C.
+The API runs at `http://127.0.0.1:8000`.
 
-| URL | Purpose |
-| --- | --- |
-| http://127.0.0.1:8000/ | Welcome message and version |
-| http://127.0.0.1:8000/api/v1/health | Application name, version and health |
-| http://127.0.0.1:8000/docs | Swagger UI |
-| http://127.0.0.1:8000/redoc | ReDoc |
-| http://127.0.0.1:8000/openapi.json | OpenAPI schema |
+| Endpoint | Purpose |
+|---|---|
+| `/` | API welcome |
+| `/api/v1/health` | Health status |
+| `/docs` | Interactive Swagger docs |
+| `/redoc` | ReDoc |
+| `/openapi.json` | OpenAPI schema |
 
-The interactive documentation loads browser assets from a public CDN. API requests and tests work offline once dependencies are installed.
+### Frontend
 
-## Architecture and configuration
+From a second terminal:
 
-`main.py` composes the root and versioned routers, CORS policy, exception handlers and application lifespan. Endpoints return typed Pydantic responses. Errors return `code` and `message`; unexpected exceptions do not return a traceback. Lifecycle and error logs contain timestamps and severity; the app suppresses raw access lines to avoid recording query data.
-
-`app.config.settings` validates process environment variables at import time, falling back to `backend/.env` and then defaults. See `.env.example` for all keys. `CORS_ORIGINS` takes a JSON list of HTTP(S) origins, e.g. `["http://localhost:3000"]`; the default list is empty. `DEBUG` enables additional diagnostics at `LOG_LEVEL=DEBUG`, never traceback responses. `AWS_REGION` is reserved. Restart after changing settings.
-
-```text
-backend/
-  app/
-    main.py, config.py, logging_config.py
-    api/root.py                 # unversioned welcome route
-    api/v1/router.py            # versioned route composition
-    api/v1/endpoints/health.py
-    core/exceptions.py, core/security.py
-    schemas/common.py
-    api/v1/endpoints/documents.py, schemas/documents.py, core/document_errors.py
-    services/documents.py, services/extraction.py, services/ocr.py
-    repositories/documents.py, utils/document_validation.py
-  tests/test_health.py, tests/test_documents.py
-  requirements.txt, requirements-dev.txt, pyproject.toml
-  .env.example, .gitignore
-docs/architecture/
-scripts/
-README.md, .gitignore
+```powershell
+cd frontend
+npm install
+npm run dev
 ```
 
-## Checks (PowerShell)
+Use the local URL printed by Vite.
 
-The full suite includes document intelligence API, evidence validation, error handling and persistence tests using an in-memory HTTP provider double. No provider account or network is needed.
+---
 
-From `backend` with the virtual environment active:
+## 🧪 Quality checks
+
+From the backend directory:
 
 ```powershell
 pytest
 ruff check .
-ruff format .
 ruff format --check .
 ```
 
-From the repository root, run `powershell -NoProfile -File .\scripts\verify-backend.ps1` to start an isolated verification server on port 18731 with AWS credentials disabled, check both JSON endpoints, and open Swagger UI and ReDoc in headless Chrome or Edge. This check expects the sample settings, a free port and CDN access.
+The test suite uses generated documents and provider doubles; it does not require a live AI account for normal tests.
 
-## Upload and read a document
+---
 
-With the backend running, use another PowerShell window. Replace `C:/Documents/scheme.pdf` with a local PDF, JPG, JPEG or PNG:
+## 🔐 Privacy, safety & current limitations
 
-```powershell
-$base = 'http://127.0.0.1:8000/api/v1/documents'
-$doc = curl.exe --fail -F 'file=@C:/Documents/scheme.pdf;type=application/pdf' "$base/upload" | ConvertFrom-Json
-$url = "$base/$($doc.document_id)"
-Invoke-RestMethod $url                    # metadata and status
-(Invoke-RestMethod "$url/content").pages  # ordered text, method and warnings
-Invoke-RestMethod -Method Delete $url      # delete original and extracted content
-```
+FormSathi is a prototype and **not an official government service**.
 
-`POST /upload` processes the multipart `file` synchronously and returns **201** with metadata for the created document. Check `processing_status` and `warnings` even after a 201. `GET /{id}` returns metadata; `GET /{id}/content` returns `{metadata, pages}` without the binary. `DELETE /{id}` returns **204**. Unknown IDs return 404. Upload errors include 413 (limit), 415 (unsupported or inconsistent format), and 422 (empty or invalid document).
+- Analysis is opt-in; uploading a document does not automatically call an AI provider.
+- Choose an AI provider appropriate for the sensitivity of the submitted document.
+- Extracted evidence establishes traceability, not guaranteed semantic correctness.
+- The current backend uses local binary and JSON persistence; this is not yet production-grade secure storage.
+- Authentication, user ownership controls, encryption-at-rest, persistent production storage, background processing and recovery are not yet implemented.
+- Render's filesystem may be ephemeral; do not upload sensitive documents to the deployed prototype.
+- Scheme eligibility and application decisions must be confirmed with the official government source or department.
 
-The service validates extension, supplied MIME, signatures, and parseability before writing UUID-named originals. Image validation checks dimensions, verifies the file and decodes pixels. Encrypted and repaired PDFs and multi-frame images are rejected. PyMuPDF extracts sorted text per PDF page. Pages below `PDF_TEXT_MIN_CHARS` alphanumeric characters are rendered for OCR only when the provider is available. Images use one OCR page. Results retain 1-based page numbers. `requires_ocr` indicates the page triggered fallback; `extraction_method` tells which source actually supplied its text. If OCR fails or finds nothing, any embedded text is retained. `completed` with warnings can mean partial success; `failed` means no text was recovered. A blank page is retained with a warning.
+**Never commit secrets.** Keep API keys and private environment values in deployment settings or a local `.env` file excluded from Git.
 
-### Local storage and settings
+---
 
-Under `DOCUMENT_STORAGE_DIR` (default `backend/.documents` when started as documented), `originals/` holds binaries and `records/` holds atomically replaced JSON containing metadata and text. Neither directory is served by a static route. The original name is sanitized and kept only in metadata. Deletion removes both files. Use a private directory writable only by the backend account, with appropriate Windows ACLs; custom storage outside the default directory must also be kept out of version control.
+## 🗺️ Roadmap
 
-Defaults: `MAX_UPLOAD_SIZE_BYTES=10485760`, `PDF_MAX_PAGES=100`, `MAX_IMAGE_PIXELS=20000000`, `PDF_TEXT_MIN_CHARS=24`, `OCR_DPI=180`, `OCR_TIMEOUT_SECONDS=30` per page. `ALLOWED_FILE_TYPES` is a JSON array that can narrow the supported extensions. The multipart request also has a 64 KiB allowance above the file limit for framing. For an existing Phase 1 `.env`, copy only settings you want to override from `.env.example`.
+- [ ] Secure authentication and per-user document ownership
+- [ ] Persistent object storage and database-backed metadata
+- [ ] Production-grade encrypted document storage
+- [ ] Background processing, retry and recovery
+- [ ] Official scheme source discovery and freshness tracking
+- [ ] Multilingual extraction and citizen-friendly explanations
+- [ ] Accessibility-first guided application journeys
+- [ ] Explainable eligibility checklist with evidence
+- [ ] Human review / official-source confirmation workflow
 
-### Optional Tesseract setup on Windows
+---
 
-Embedded PDF text works without an OCR installation. For scans and photos, install Tesseract 5 (for example, `winget install --id UB-Mannheim.TesseractOCR --exact`) and the trained language data required by your documents. Verify the actual install path and languages in PowerShell:
+## 🤝 Built with a citizen-first mindset
 
-```powershell
-& 'C:\Program Files\Tesseract-OCR\tesseract.exe' --version
-& 'C:\Program Files\Tesseract-OCR\tesseract.exe' --list-langs
-```
+FormSathi aims to reduce the distance between **a government document and a person who needs to understand it**.
 
-In `backend/.env`, set `TESSERACT_EXECUTABLE="C:/Program Files/Tesseract-OCR/tesseract.exe"` if it is not on PATH. Set `OCR_LANGUAGE=eng` or, with both models installed, `OCR_LANGUAGE=eng+hin`. Restart the backend. `OCR_ENABLED=false` disables fallback. Missing executables, unavailable language data, timeouts and unrecognized pages produce warnings without suppressing successful pages. Tests use generated documents and an OCR double; they do not require Tesseract.
+If you are exploring the project, start with the live app, inspect the API docs, or dive into the architecture above.
 
-### Development limits
+<div align="center">
 
-Run locally with a single worker. Ingestion is serialized because the PDF parser is not thread-safe; large scanned PDFs can take several per-page OCR timeouts. The threshold measures text length, not semantic quality; a page with enough selectable text may still have unrecognized image regions. Reading order for columns and tables is approximate. Originals and JSON are unencrypted; there is no authentication, per-user authorization, background retry, or crash recovery for interrupted processing. Keep the API on loopback. S3, Textract and database persistence are future replacements for the storage, OCR and repository interfaces.
+**Making public benefits easier to understand—one document at a time. 🇮🇳**
 
-## Phase 3: Analyze an uploaded scheme document
+[Live App](https://form-sathi-eta.vercel.app/) · [API](https://formsathi-api.onrender.com/) · [API Docs](https://formsathi-api.onrender.com/docs)
 
-Analysis is opt-in per document. Running it sends the stored readable page text, page numbers and document UUID to your configured provider. Choose a provider permitted to receive that material. Upload alone does not trigger AI.
-
-In your private `backend/.env` or process environment, configure the following and restart Uvicorn. Do not commit `.env` or put credentials in `AI_BASE_URL`, model names, or sample files.
-
-| Setting | Meaning / default |
-|---|---|
-| `AI_PROVIDER` | `none` by default; set `openai_compatible` to enable analysis |
-| `AI_MODEL` | Model identifier from your provider; required |
-| `AI_API_KEY` | Bearer credential; set privately, never in `.env.example` |
-| `AI_BASE_URL` | Trusted API prefix, default `https://api.openai.com/v1`; the adapter appends `/chat/completions`. HTTPS except loopback. |
-| `AI_TIMEOUT_SECONDS` | HTTP write/pool phase timeout, default 45 seconds; not a total request deadline |
-| `AI_MAX_RETRIES` | Additional transient-error attempts (0–3, default 1) |
-| `AI_CONNECT_TIMEOUT_SECONDS` | Connection timeout, default 10 seconds |
-| `AI_RESPONSE_TIMEOUT_SECONDS` | Response/read inactivity timeout, default 180 seconds |
-| `AI_CONCURRENT_REQUESTS` | Maximum simultaneous provider requests, default 1 |
-| `AI_MAX_OUTPUT_TOKENS` | Maximum generated tokens per chunk, default 8192 |
-| `AI_REASONING_EFFORT` | Optional OpenAI-compatible reasoning hint (`low`, `medium`, `high`); use `low` for Gemini Flash |
-| `AI_TEMPERATURE` | Optional; omit the setting if unsupported |
-| `AI_MAX_INPUT_CHARS` | Total readable document character limit, default 1000000. Existing explicit `.env` overrides still apply. |
-| `AI_CHUNK_CHARS` | Maximum characters in each serialized user message including page metadata and escaping (default 6000, minimum 256). The fixed system instructions and generated answer are additional. |
-
-The adapter requests Chat Completions JSON object mode by default. Set `AI_JSON_MODE=false` only for endpoints requiring prompt-only JSON. Both modes accept plain JSON or one whole JSON code fence and apply identical validation. The server binds the document UUID from the request; an explicitly wrong ID is rejected. On failure, check `formsaathi.analysis` warnings in the server terminal for the chunk, reason, schema field path and safe response metadata. No raw quotes, unknown JSON keys, provider messages or authorization headers are logged. Whitespace and punctuation comparisons are diagnostic only.
-
-The service reads the Phase 2 pages, packs whole pages into bounded requests and splits oversized pages without losing their page numbers. It validates each fact against the submitted segment and original page. Invalid output invalidates that chunk. Repeated facts retain distinct citations. Financial benefits appear in `application.disbursement`; null on partial results means not found in successfully analyzed chunks. Quote matching establishes provenance, not semantic correctness or completeness.
-
-```powershell
-$id = Read-Host 'Document UUID from the upload response'
-$url = "http://127.0.0.1:8000/api/v1/documents/$id"
-$analysis = Invoke-RestMethod -Method Post "$url/analyze"
-$analysis.result.identification.scheme_name | ConvertTo-Json -Depth 8
-Invoke-RestMethod "$url/analysis" | ConvertTo-Json -Depth 12
-```
-
-`POST /api/v1/documents/{id}/analyze` is synchronous and creates or replaces the latest attempt. `GET /api/v1/documents/{id}/analysis` returns its status, timestamps, provider/model, warnings, error and result. Before the first attempt GET returns 404; while a run is active it can return `processing`. Each attempt is atomically persisted in `DOCUMENT_STORAGE_DIR/analyses`; deleting the parent document also deletes this file. A failed reanalysis replaces the previous result. After an interrupted run, POST again.
-
-Example `result.application` fragment (illustrative source on page 2):
-
-```json
-{"method":[{"value":"online","status":"explicit","evidence":{"source_document_id":"5ec9d71e-f194-47d5-a9f0-827b36e4f807","page_number":2,"text":"Apply online.","confidence":0.93,"verification_required":false}}],"deadline":null}
-```
-
-Use GET during the POST to inspect `current_chunk`, `total_chunks`, `completed_chunks`, `failed_chunks` (1-based indexes), and warnings. A timeout or invalid answer affects that chunk; later chunks can succeed. Exhausted rate limits and missing configuration stop further requests. HTTP 200 with `status: partial` means some facts were recovered but coverage is incomplete. If no chunks succeeded, POST returns a safe HTTP error; GET retains the details. Requests are sequential, and rerunning the POST starts from scratch. Keep one POST outstanding and poll with GET. Typical errors: `409` unready/empty source, `413` document exceeds the whole-document limit, `429` rate limit, `502` invalid output/provider failure, `503` missing configuration, `504` timeout. Character budgets are not token limits: reduce `AI_CHUNK_CHARS` for slower models or smaller context windows.
+</div>

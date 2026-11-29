@@ -38,4 +38,13 @@ def analyze(document_id:UUID,service:Service,user:CurrentUser):
 @router.get("/{document_id}/analysis")
 def analysis(document_id:UUID,service:Service,user:CurrentUser):
     load_owned_doc(user,service,document_id)
-    return service.get(document_id)
+    rows=db_request(user,"document_analyses","GET",f"document_id=eq.{document_id}&select=*&order=created_at.desc&limit=1")
+    if not rows:
+        raise HTTPException(404,detail="Analysis not found.")
+    row=rows[0]
+    return {
+      "document_id":str(document_id),"status":row["status"],"provider":row.get("provider") or "",
+      "model":row.get("model") or "","result":row.get("result"),
+      "warnings":row.get("warnings") or [],"error":row.get("error_message"),
+      "created_at":row["created_at"],"updated_at":row["updated_at"]
+    }

@@ -3,7 +3,8 @@ from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from app.core.supabase import get_supabase_client\nfrom app.config import settings
+from app.core.supabase import get_supabase_client
+from app.config import settings
 
 bearer_scheme = HTTPBearer(auto_error=False)
 

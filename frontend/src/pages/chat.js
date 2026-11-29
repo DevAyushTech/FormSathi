@@ -51,13 +51,15 @@ export async function render() {
     bubble.textContent = text
     thread.appendChild(bubble)
     thread.scrollTop = thread.scrollHeight
+    document.querySelector('.chat-composer-wrap').scrollIntoView({behavior:'smooth',block:'end'})
     const info = document.createElement('div')
     info.className = 'chat-unavailable-message'
     info.innerHTML = '<div class="assistant-mark">F</div><div><strong>FormSathi</strong><p>The AI chat service is not connected yet, so I can’t answer this message. Your message is shown here only in this session.</p></div>'
     thread.appendChild(info)
     thread.scrollTop = thread.scrollHeight
+    document.querySelector('.chat-composer-wrap').scrollIntoView({behavior:'smooth',block:'end'})
   }
-  thread.addEventListener('click', e => { const btn=e.target.closest('.prompt-card'); if(btn){ input.value=btn.firstChild.textContent.trim(); input.focus() } })
+  thread.addEventListener('click', e => { const btn=e.target.closest('.prompt-card'); if(btn){ input.value=btn.firstChild.textContent.trim(); input.focus({ preventScroll: true }); document.querySelector('.chat-composer-wrap').scrollIntoView({behavior:'smooth',block:'end'}); } })
   form.addEventListener('submit', e => { e.preventDefault(); const text=input.value.trim(); if(!text) return; addMessage(text); input.value=''; input.style.height='auto' })
   input.addEventListener('input', () => { input.style.height='auto'; input.style.height=Math.min(input.scrollHeight,150)+'px' })
   document.getElementById('new-chat').addEventListener('click', () => render())

@@ -56,7 +56,9 @@ export async function render() {
     <div class="chatgpt-shell">
       <aside class="chat-sidebar">
         <a class="chat-brand" href="/" aria-label="FormSathi home"><span class="brand-mark">F</span><span>FormSathi</span></a>
-        <button class="new-chat-btn" id="new-chat"><span>＋</span> New chat</button>\n        <button class="sidebar-item" id="history-toggle">◷ <span>Saved conversations</span></button>\n        <div id="chat-history" class="chat-history-list" hidden></div>
+        <button class="new-chat-btn" id="new-chat"><span>＋</span> New chat</button>
+        <button class="sidebar-item" id="history-toggle">◷ <span>Saved conversations</span></button>
+        <div id="chat-history" class="chat-history-list" hidden></div>
         <div class="sidebar-label">YOUR GUIDE</div>
         <a class="sidebar-item active" href="/chat">⌕ <span>Scheme discovery</span></a>
         <a class="sidebar-item" href="/how-it-works">▤ <span>How it works</span></a>

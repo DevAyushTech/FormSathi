@@ -1403,3 +1403,9 @@ img { content-visibility: auto; }
  .chat-connection-note{font-size:10px}
  .composer-footer{font-size:9px}
 }
+
+/* Routing: hide the footer during page loading and on the full-screen chat page. */
+#site-footer[hidden]{display:none!important}
+#main.route-loading{min-height:100vh;background:var(--cream)}
+#main:has(.chatgpt-shell){min-height:0;padding:0}
+@media(max-width:760px){#main:has(.chatgpt-shell){min-height:0}}

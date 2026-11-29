@@ -28,4 +28,4 @@ def get_authenticated_user(credentials: Annotated[HTTPAuthorizationCredentials |
         raise HTTPException(status_code=401,detail="Invalid or expired authentication token.",headers={"WWW-Authenticate":"Bearer"}) from None
 
 CurrentUser = Annotated[AuthenticatedUser, Depends(get_authenticated_user)]
-CurrentUserId = Annotated[str, Depends(lambda: None)]
+

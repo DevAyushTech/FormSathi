@@ -3,7 +3,7 @@
    Warm neutral palette, editorial typography
    =========================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700&display=swap');
+/* Use system font stacks to avoid blocking render on external font downloads. */
 
 :root {
   --coffee: #3B2416;
@@ -1334,4 +1334,47 @@ dialog .button { margin-top: 20px; }
   #main > .wrap.page-hero p {
     font-size: 16px !important;
   }
+}
+
+
+/* Performance + mobile usability improvements */
+.atmosphere { background: #F5EEE5 !important; }
+.fs-home-hero-bg { background-image: linear-gradient(90deg,rgba(45,28,16,.72) 0%,rgba(45,28,16,.42) 43%,rgba(45,28,16,.08) 100%),url('/images/hero-government.jpg') !important; }
+img { content-visibility: auto; }
+@media (max-width: 760px) {
+  body { overflow-x: hidden; }
+  .top-bar { font-size: 10px; padding: 6px 0; }
+  .bar { gap: 8px; }
+  .bar > .nav-cta { padding-inline: 11px; }
+  #menu { min-width: 44px; min-height: 44px; }
+  .fs-home-hero { min-height: 430px; }
+  .fs-home-hero-bg { background-position: 62% center; }
+  .fs-home-hero-inner { padding: 42px 20px; }
+  .fs-home-hero h1 { font-size: clamp(38px, 10vw, 48px); }
+  .fs-home-hero p { font-size: 15px; }
+  .fs-home-btn { min-height: 48px; }
+  .fs-home-quick a { min-height: 54px; }
+  .fs-home-service-card { min-height: 160px; }
+  .fs-home-final-cta { overflow: hidden; }
+  .fs-home-feature-grid { gap: 18px 14px; }
+  .chatgpt-shell { min-height: calc(100dvh - 64px); height: calc(100dvh - 64px); }
+  .chat-thread { min-height: 0; }
+  .chat-composer-wrap { margin-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .chat-composer textarea { font-size: 16px; }
+  .composer-attach, .composer-send { min-width: 40px; min-height: 40px; }
+}
+@media (max-width: 420px) {
+  .brand-sub { max-width: 150px; }
+  .bar > .nav-cta { font-size: 12px; }
+  .fs-home-hero { min-height: 410px; }
+  .fs-home-kicker { font-size: 9px; letter-spacing: .12em; }
+  .fs-home-actions { gap: 9px; }
+  .fs-home-btn { width: 100%; }
+  .fs-home-quick a { font-size: 11px; gap: 7px; }
+  .fs-home-feature-grid { grid-template-columns: 1fr; }
+  .foot-row { display: grid; grid-template-columns: 1fr 1fr; }
+  .foot-row > div:first-child { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }

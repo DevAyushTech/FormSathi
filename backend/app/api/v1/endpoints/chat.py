@@ -100,6 +100,44 @@ def _find_sources(query: str) -> list[dict]:
     except (httpx.HTTPError, ValueError, TypeError):
         return []
 
+@router.post("/sessions")
+def create_session(payload: dict, user: CurrentUser):
+    title = str(payload.get("title") or "New conversation")[:80]
+    session_id = uuid4()
+    db_request(user, "chat_sessions", "POST", "", {
+        "id": str(session_id), "owner_id": user.user_id, "title": title,
+    })
+    return {"session_id": str(session_id), "title": title}
+
+@router.post("/sessions/{session_id}/messages")
+def save_session_messages(session_id: UUID, payload: dict, user: CurrentUser):
+    owned = db_request(user, "chat_sessions", "GET", f"id=eq.{session_id}&select=id")
+    if not owned:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    messages = payload.get("messages", [])
+    if not isinstance(messages, list) or len(messages) > 10:
+        raise HTTPException(status_code=400, detail="Invalid messages.")
+    rows = []
+    for item in messages:
+        if not isinstance(item, dict) or item.get("role") not in ("user", "assistant") or not isinstance(item.get("content"), str):
+            raise HTTPException(status_code=400, detail="Invalid message.")
+        rows.append({"session_id": str(session_id), "owner_id": user.user_id,
+                     "role": item["role"], "content": item["content"][:12000]})
+    if rows:
+        db_request(user, "chat_messages", "POST", "", rows)
+    db_request(user, "chat_sessions", "PATCH", f"id=eq.{session_id}",
+               {"updated_at": datetime.now(UTC).isoformat()})
+    return {"saved": len(rows)}
+
+@router.delete("/sessions/{session_id}")
+def delete_session(session_id: UUID, user: CurrentUser):
+    owned = db_request(user, "chat_sessions", "GET", f"id=eq.{session_id}&select=id")
+    if not owned:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    db_request(user, "chat_messages", "DELETE", f"session_id=eq.{session_id}")
+    db_request(user, "chat_sessions", "DELETE", f"id=eq.{session_id}")
+    return {"deleted": True}
+
 @router.get("/sessions")
 def list_sessions(user: CurrentUser):
     rows = db_request(user, "chat_sessions", "GET", "select=id,title,created_at,updated_at&order=updated_at.desc&limit=50")

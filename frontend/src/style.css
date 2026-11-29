@@ -1457,3 +1457,6 @@ img { content-visibility: auto; }
 
 /* Chat history controls and voice assistance */
 .history-row{display:flex;align-items:center;gap:3px;min-width:0}.history-row .history-chat{flex:1;min-width:0;justify-content:flex-start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-delete{border:0;background:transparent;color:#999;font-size:18px;line-height:1;padding:5px 8px;border-radius:6px;opacity:.55;cursor:pointer}.history-row:hover .history-delete{opacity:1}.history-delete:hover{background:#f0e6dd;color:#8a3d20}.composer-voice{border:0;background:transparent;width:36px;height:36px;border-radius:50%;cursor:pointer;color:#5d4a3b;font-size:18px}.composer-voice:hover{background:#f4eee8}.composer-voice.voice-active{background:#f6dfd7;color:#a43d20;animation:voicePulse 1.2s infinite}@keyframes voicePulse{50%{box-shadow:0 0 0 5px #f6dfd766}}
+
+/* Multilingual voice mode */
+.voice-language{max-width:94px;border:1px solid #e7ddd4;border-radius:16px;background:#fffaf6;color:#5d4432;font-size:11px;padding:6px 4px;outline:none}.voice-language:focus{border-color:#b58a65}.composer-voice.voice-active{background:#f6dfd7;color:#a43d20;animation:voicePulse 1.2s infinite}

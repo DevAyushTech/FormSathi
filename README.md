@@ -234,7 +234,7 @@ Use the local URL printed by Vite.
 
 ---
 
-## 🧪 Quality checks\n\nGitHub Actions runs backend tests/lint and the Vite production build on pushes and pull requests.
+## 🔌 Integration configuration\n\nThe frontend uses the public Supabase anon/publishable key for sign-in; the backend uses the same public key to validate sessions and access user-scoped rows. Do not place a service-role key in either application. Apply every SQL migration under `supabase/migrations/` before enabling authenticated document workflows. Configure the frontend Vite variables and backend Supabase variables in the respective hosting environments.\n\n## 🧪 Quality checks\n\nGitHub Actions runs backend tests/lint and the Vite production build on pushes and pull requests.
 
 From the backend directory:
 
@@ -256,7 +256,7 @@ FormSathi is a prototype and **not an official government service**.
 - Choose an AI provider appropriate for the sensitivity of the submitted document.
 - Extracted evidence establishes traceability, not guaranteed semantic correctness.
 - The current backend uses local binary and JSON persistence; this is not yet production-grade secure storage.
-- Authentication, user ownership controls, encryption-at-rest, persistent production storage, background processing and recovery are not yet implemented.
+- Supabase Auth is used for document workflows; document ownership is enforced through RLS-scoped requests. The Supabase SQL migrations must be applied to the deployed project before those workflows work.\n- Original uploads are stored in a private Supabase Storage bucket; extracted page payloads and analysis records are stored in Supabase.\n- Analysis execution still uses local temporary working files on the API instance; this is only a processing cache, not the system of record.\n- Encryption-at-rest is delegated to the hosting/storage provider; background processing and recovery are not yet implemented.
 - Render's filesystem may be ephemeral; do not upload sensitive documents to the deployed prototype.
 - Scheme eligibility and application decisions must be confirmed with the official government source or department.
 

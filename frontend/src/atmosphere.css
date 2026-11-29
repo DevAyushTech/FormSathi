@@ -1,0 +1,2 @@
+/* Phase 2 integration surface: independent of content and component surfaces. */
+.atmosphere{position:fixed;inset:0;z-index:-1;pointer-events:none;background:url('/images/paper-texture.jpg') center / cover no-repeat fixed;background-color:#F5EEE5}

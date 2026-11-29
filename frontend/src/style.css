@@ -1339,7 +1339,7 @@ dialog .button { margin-top: 20px; }
 
 /* Performance + mobile usability improvements */
 .atmosphere { background: #F5EEE5 !important; }
-.fs-home-hero-bg { background-image: linear-gradient(90deg,rgba(45,28,16,.72) 0%,rgba(45,28,16,.42) 43%,rgba(45,28,16,.08) 100%),url('/images/hero-government.jpg') !important; }
+
 img { content-visibility: auto; }
 @media (max-width: 760px) {
   body { overflow-x: hidden; }
@@ -1348,7 +1348,7 @@ img { content-visibility: auto; }
   .bar > .nav-cta { padding-inline: 11px; }
   #menu { min-width: 44px; min-height: 44px; }
   .fs-home-hero { min-height: 430px; }
-  .fs-home-hero-bg { background-position: 62% center; }
+  
   .fs-home-hero-inner { padding: 42px 20px; }
   .fs-home-hero h1 { font-size: clamp(38px, 10vw, 48px); }
   .fs-home-hero p { font-size: 15px; }
@@ -1379,9 +1379,6 @@ img { content-visibility: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
 
-/* Hero image is an eager, high-priority HTML image to prevent late background painting. */
-.fs-home-hero-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 46%;z-index:-1;display:block}
-.fs-home-hero-bg{background-image:none!important}
 /* Chat: keep the composer visible, reduce empty vertical space and bring prompts to input. */
 .chatgpt-shell{height:calc(100dvh - 80px);min-height:0;max-height:calc(100dvh - 80px);overflow:hidden}
 .chat-main{min-height:0;overflow:hidden}

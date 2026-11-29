@@ -135,7 +135,7 @@ export async function render() {
       pending.remove()
       chatSessionId=result.session_id||chatSessionId
       renderAssistant(thread,result.reply,result.sources||[])
-      if(voiceActive) speak(result.reply)
+      if(voiceReplyRequested) speak(result.reply)
       conversation.push({role:'assistant',content:result.reply})
       persistChat()
     } catch(error) {
@@ -151,15 +151,16 @@ export async function render() {
   }
 
   let voiceActive=false
+  let voiceReplyRequested=false
   let recognition=null
   const voiceButton=document.getElementById('voice-btn')
   const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition
-  function speak(text){if(!('speechSynthesis' in window))return;window.speechSynthesis.cancel();const utter=new SpeechSynthesisUtterance(text);utter.lang='en-IN';window.speechSynthesis.speak(utter)}
+  function speak(text){if(!('speechSynthesis' in window))return;window.speechSynthesis.cancel();const utter=new SpeechSynthesisUtterance(text);utter.lang='en-IN';utter.onend=()=>{voiceReplyRequested=false};window.speechSynthesis.speak(utter)}
   voiceButton.addEventListener('click',()=>{
     if(!SpeechRecognition){alert('Voice input is not supported in this browser. Try Chrome or Edge.');return}
     if(voiceActive){voiceActive=false;recognition?.stop();window.speechSynthesis.cancel();voiceButton.textContent='🎙';voiceButton.classList.remove('voice-active');return}
     recognition=new SpeechRecognition();recognition.lang='en-IN';recognition.interimResults=false;recognition.continuous=false
-    recognition.onresult=e=>{const spoken=e.results[0][0].transcript;input.value=spoken;send(spoken)}
+    recognition.onresult=e=>{const spoken=e.results[0][0].transcript;voiceReplyRequested=true;input.value=spoken;send(spoken)}
     recognition.onerror=()=>{voiceActive=false;voiceButton.textContent='🎙';voiceButton.classList.remove('voice-active')}
     recognition.onend=()=>{if(voiceActive){voiceActive=false;voiceButton.textContent='🎙';voiceButton.classList.remove('voice-active')}}
     voiceActive=true;voiceButton.textContent='⏹';voiceButton.classList.add('voice-active');recognition.start()

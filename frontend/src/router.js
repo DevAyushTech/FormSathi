@@ -12,30 +12,52 @@ export class Router {
   constructor() {
     this.currentRoute = null
     this.pageModules = {}
+    this.routeRequest = 0
     window.addEventListener('popstate', () => this.handleRouteChange())
   }
 
   navigate(path) {
-    if (path !== window.location.pathname) {
-      history.pushState(null, '', path)
-      this.handleRouteChange()
+    const normalized = path.split('?')[0].replace(/\/$/, '') || '/'
+    if (normalized !== window.location.pathname) {
+      history.pushState(null, '', normalized)
     }
+    this.handleRouteChange()
   }
 
   async handleRouteChange() {
+    const requestId = ++this.routeRequest
     const path = window.location.pathname
     const pageName = routes[path] || 'home'
+    const main = document.getElementById('main')
+    const footer = document.getElementById('site-footer')
+
+    // Prevent the footer from appearing first while a page module loads.
+    main.classList.add('route-loading')
+    footer.hidden = true
+    main.innerHTML = ''
 
     this.updateActiveNav(path)
 
-    if (!this.pageModules[pageName]) {
-      this.pageModules[pageName] = await import(`./pages/${pageName}.js`)
+    try {
+      if (!this.pageModules[pageName]) {
+        this.pageModules[pageName] = await import(`./pages/${pageName}.js`)
+      }
+      if (requestId !== this.routeRequest) return
+      await this.pageModules[pageName].render()
+      if (requestId !== this.routeRequest) return
+
+      // Chat is a full-screen app surface: do not show the marketing footer.
+      footer.hidden = path === '/chat'
+      main.classList.remove('route-loading')
+      window.scrollTo({ top: 0, behavior: 'instant' })
+      this.currentRoute = path
+    } catch (error) {
+      if (requestId !== this.routeRequest) return
+      main.classList.remove('route-loading')
+      footer.hidden = false
+      main.innerHTML = '<section class="wrap section"><h1>Page could not be loaded</h1><p>Please refresh and try again.</p></section>'
+      console.error('FormSathi route failed to load:', error)
     }
-
-    await this.pageModules[pageName].render()
-
-    window.scrollTo(0, 0)
-    this.currentRoute = path
   }
 
   updateActiveNav(path) {

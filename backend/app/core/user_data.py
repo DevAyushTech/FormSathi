@@ -21,7 +21,7 @@ def db_request(user: AuthenticatedUser, table: str, method: str="GET", query: st
         if response.status_code==404: return None
         if response.status_code>=400:
             logger.error("Supabase DB request failed: table=%s method=%s status=%s body=%s", table, method, response.status_code, response.text[:1000])
-            raise HTTPException(status_code=502,detail="Supabase database operation failed.")
+            raise HTTPException(status_code=502,detail=f"Supabase database error ({response.status_code}): {response.text[:400]}")
         return response.json() if response.content else None
     except httpx.HTTPError:
         raise HTTPException(status_code=503,detail="Supabase is temporarily unavailable.") from None
@@ -35,7 +35,7 @@ def storage_upload(user: AuthenticatedUser, path: str, data: bytes, mime: str):
             response=client.post(url,headers=headers,content=data)
         if response.status_code>=400:
             logger.error("Supabase Storage upload failed: status=%s body=%s", response.status_code, response.text[:1000])
-            raise HTTPException(status_code=502,detail="Private document storage upload failed.")
+            raise HTTPException(status_code=502,detail=f"Supabase Storage error ({response.status_code}): {response.text[:400]}")
     except httpx.HTTPError:
         raise HTTPException(status_code=503,detail="Supabase Storage is temporarily unavailable.") from None
 

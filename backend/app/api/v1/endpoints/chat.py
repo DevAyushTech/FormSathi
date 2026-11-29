@@ -6,7 +6,11 @@ from typing import Literal
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, Field\nfrom uuid import UUID, uuid4\nfrom app.core.auth import OptionalUser\nfrom app.core.user_data import db_request
+from pydantic import BaseModel, Field
+from uuid import UUID, uuid4
+from datetime import UTC, datetime
+from app.core.auth import OptionalUser
+from app.core.user_data import db_request
 
 from app.config import settings
 
@@ -96,7 +100,11 @@ async def chat(payload: ChatRequest, request: Request, user: OptionalUser):
     source_items=_find_sources(payload.messages[-1].content)
     context=""
     if source_items:
-        context="\n\nRelevant official source portals (use these URLs in your answer; they are source directories, not verified eligibility determinations):\n"+ "\n".join("- "+item["title"]+": "+item["description"]+" Official URL: "+item["official_url"]+" Catalog verification date: "+str(item.get("verified_at","unknown")) for item in source_items)
+        context="
+
+Relevant official source portals (use these URLs in your answer; they are source directories, not verified eligibility determinations):
+"+ "
+".join("- "+item["title"]+": "+item["description"]+" Official URL: "+item["official_url"]+" Catalog verification date: "+str(item.get("verified_at","unknown")) for item in source_items)
     messages=[{"role":"system","content":SYSTEM_PROMPT+context}]
     messages.extend({"role":m.role,"content":m.content} for m in payload.messages)
     body={"model":c.ai_model,"messages":messages,"max_tokens":1200}
@@ -112,7 +120,21 @@ async def chat(payload: ChatRequest, request: Request, user: OptionalUser):
         data=response.json()
         reply=data["choices"][0]["message"]["content"]
         if not isinstance(reply,str) or not reply.strip(): raise ValueError("Empty response")
-        saved_session=None\n        if user:\n            try:\n                saved_session=payload.session_id or uuid4()\n                if payload.session_id:\n                    owned=db_request(user,\"chat_sessions\",\"GET\",f\"id=eq.{payload.session_id}&select=id\")\n                    if not owned: raise HTTPException(404,detail=\"Conversation not found.\")\n                else:\n                    title=payload.messages[-1].content[:80]\n                    db_request(user,\"chat_sessions\",\"POST\",\"\",{\"id\":str(saved_session),\"owner_id\":user.user_id,\"title\":title})\n                db_request(user,\"chat_messages\",\"POST\",\"\",[{\"session_id\":str(saved_session),\"owner_id\":user.user_id,\"role\":\"user\",\"content\":payload.messages[-1].content},{\"session_id\":str(saved_session),\"owner_id\":user.user_id,\"role\":\"assistant\",\"content\":reply.strip()}])\n                db_request(user,\"chat_sessions\",\"PATCH\",f\"id=eq.{saved_session}\",{\"updated_at\":\"now()\"})\n            except Exception:\n                saved_session=None\n        return ChatResponse(reply=reply.strip(),model=c.ai_model,sources=source_items,session_id=saved_session)
+        saved_session=None
+        if user:
+            try:
+                saved_session=payload.session_id or uuid4()
+                if payload.session_id:
+                    owned=db_request(user,\"chat_sessions\",\"GET\",f\"id=eq.{payload.session_id}&select=id\")
+                    if not owned: raise HTTPException(404,detail=\"Conversation not found.\")
+                else:
+                    title=payload.messages[-1].content[:80]
+                    db_request(user,\"chat_sessions\",\"POST\",\"\",{\"id\":str(saved_session),\"owner_id\":user.user_id,\"title\":title})
+                db_request(user,\"chat_messages\",\"POST\",\"\",[{\"session_id\":str(saved_session),\"owner_id\":user.user_id,\"role\":\"user\",\"content\":payload.messages[-1].content},{\"session_id\":str(saved_session),\"owner_id\":user.user_id,\"role\":\"assistant\",\"content\":reply.strip()}])
+                db_request(user,\"chat_sessions\",\"PATCH\",f\"id=eq.{saved_session}\",{\"updated_at\":\"now()\"})
+            except Exception:
+                saved_session=None
+        return ChatResponse(reply=reply.strip(),model=c.ai_model,sources=source_items,session_id=saved_session)
     except HTTPException:
         raise
     except (httpx.TimeoutException,httpx.TransportError):

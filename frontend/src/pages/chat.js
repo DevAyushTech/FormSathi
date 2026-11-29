@@ -4,6 +4,9 @@ import { getSession, signIn, signUp, signOut, authHeaders } from '../auth.js'
 const conversation = []
 let chatSessionId = null
 let documentContext = ''
+const STORAGE_KEY = 'formsathi-chat-state-v1'
+function persistChat(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({conversation,chatSessionId,documentContext}))}catch{}}
+function restoreChat(){try{const s=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');if(Array.isArray(s.conversation)){conversation.splice(0,conversation.length,...s.conversation)}chatSessionId=s.chatSessionId||null;documentContext=s.documentContext||''}catch{}}
 
 async function api(path, options = {}) {
   const response = await fetch(API_BASE + path, { ...options, headers: { ...(options.headers || {}), ...(options.auth ? await authHeaders() : {}) } })
@@ -52,6 +55,7 @@ function setBusy(form, input, busy) {
 }
 
 export async function render() {
+  restoreChat()
   const main = document.getElementById('main')
   main.innerHTML = `
     <div class="chatgpt-shell">
@@ -108,12 +112,18 @@ export async function render() {
     authBox.querySelector('#auth-open').onclick=()=>{authBox.innerHTML='<form id=\"auth-form\"><input name=\"email\" type=\"email\" required placeholder=\"Email\"><input name=\"password\" type=\"password\" required minlength=\"6\" placeholder=\"Password\"><input name=\"name\" placeholder=\"Name (for signup)\"><button type=\"submit\">Sign in</button><button type=\"button\" id=\"signup\">Create account</button><button type=\"button\" id=\"auth-cancel\">Cancel</button><span id=\"auth-error\"></span></form>';const form=authBox.querySelector('#auth-form');form.onsubmit=async ev=>{ev.preventDefault();try{await signIn(form.email.value,form.password.value);showAuth()}catch(err){authBox.querySelector('#auth-error').textContent=err.message}};authBox.querySelector('#signup').onclick=async()=>{try{const d=await signUp(form.email.value,form.password.value,form.name.value);if(!d.access_token)authBox.querySelector('#auth-error').textContent='Check your email to confirm your account, then sign in.';else showAuth()}catch(err){authBox.querySelector('#auth-error').textContent=err.message}};authBox.querySelector('#auth-cancel').onclick=showAuth}
   }
   showAuth()
+  const historyBox=document.getElementById('chat-history')
+  const historyToggle=document.getElementById('history-toggle')
+  const loadHistory=async()=>{try{const data=await api('/api/v1/chat/sessions',{auth:true});historyBox.innerHTML='';(data.sessions||[]).forEach(s=>{const b=document.createElement('button');b.className='sidebar-item';b.textContent=s.title||'Saved conversation';b.onclick=async()=>{try{const d=await api('/api/v1/chat/sessions/'+s.id,{auth:true});conversation.splice(0,conversation.length,...(d.messages||[]).map(m=>({role:m.role,content:m.content})));chatSessionId=s.id;documentContext='';persistChat();render();}catch(err){historyBox.textContent='Could not load conversation: '+err.message}};historyBox.append(b)})}catch(e){historyBox.textContent='Sign in to load saved conversations.'}}
+  historyToggle.addEventListener('click',()=>{historyBox.hidden=!historyBox.hidden;if(!historyBox.hidden)loadHistory()})
+  if(conversation.length){document.getElementById('chat-welcome')?.remove();conversation.forEach(m=>m.role==='user'?renderUser(thread,m.content):renderAssistant(thread,m.content));thread.scrollTop=thread.scrollHeight}
 
   const send = async (text) => {
     if (!text.trim() || form.getAttribute('aria-busy') === 'true') return
     document.getElementById('chat-welcome')?.remove()
     renderUser(thread, text)
     conversation.push({role:'user',content:text})
+    persistChat()
     const pending = document.createElement('div')
     pending.className='chat-unavailable-message'
     pending.textContent='FormSathi is thinking…'
@@ -126,10 +136,12 @@ export async function render() {
       chatSessionId=result.session_id||chatSessionId
       renderAssistant(thread,result.reply,result.sources||[])
       conversation.push({role:'assistant',content:result.reply})
+      persistChat()
     } catch(error) {
       pending.remove()
       renderAssistant(thread,`I couldn't connect right now. ${error.message}. Please try again in a moment.`)
       conversation.pop()
+      persistChat()
     } finally {
       setBusy(form,input,false)
       input.focus({preventScroll:true})
@@ -140,7 +152,7 @@ export async function render() {
   thread.addEventListener('click',e=>{const btn=e.target.closest('.prompt-card');if(btn){input.value=btn.firstChild.textContent.trim();input.focus({preventScroll:true})}})
   form.addEventListener('submit',e=>{e.preventDefault();const text=input.value.trim();if(!text)return;input.value='';input.style.height='auto';send(text)})
   input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,150)+'px'})
-  document.getElementById('new-chat').addEventListener('click',()=>{conversation.length=0;chatSessionId=null;documentContext='';render()})
+  document.getElementById('new-chat').addEventListener('click',()=>{conversation.length=0;chatSessionId=null;documentContext='';localStorage.removeItem(STORAGE_KEY);render()})
   document.getElementById('attach-btn').addEventListener('click',()=>document.getElementById('chat-file').click())
   const noticeAuth=()=>{authBox.scrollIntoView({behavior:'smooth',block:'center'});authBox.style.border='1px solid #a87542';authBox.textContent='Please sign in above to upload and analyze a private document.'}
   document.getElementById('chat-file').addEventListener('change',async e=>{
@@ -156,6 +168,7 @@ export async function render() {
       const readable=result?JSON.stringify(result,null,2):'The document was processed, but no structured findings were returned.'
       documentContext += `\n\nDocument: ${file.name}\nAnalysis status: ${analysis.status}\nExtracted findings: ${result?JSON.stringify(result):'No structured findings returned.'}`
       documentContext = documentContext.slice(-12000)
+      persistChat()
       renderUser(thread,`Please review my uploaded document: ${file.name}`)
       renderAssistant(thread,`Document analysis ${analysis.status}.
 

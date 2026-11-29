@@ -278,10 +278,10 @@ FormSathi is a prototype and **not an official government service**.
 - [x] Private Supabase document storage and RLS
 - [x] Persist document analyses and authenticated chat history
 - [x] Official government source portal catalog and retrieval
-- [ ] Persistent object storage and database-backed metadata
-- [ ] Production-grade encrypted document storage
+- [x] Durable private object storage and database-backed document metadata
+- [x] Provider-managed encryption at rest
 - [ ] Background processing, retry and recovery
-- [ ] Official scheme source discovery and freshness tracking
+- [x] Official portal discovery with keyword retrieval\n- [ ] Automated source freshness checks and scheme-specific verified records
 - [ ] Multilingual extraction and citizen-friendly explanations
 - [ ] Accessibility-first guided application journeys
 - [ ] Explainable eligibility checklist with evidence

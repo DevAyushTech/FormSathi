@@ -1,6 +1,7 @@
 from typing import Annotated
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException\nfrom app.config import settings
+from fastapi import APIRouter, Depends, HTTPException
+from app.config import settings
 from app.core.auth import CurrentUser
 from app.core.user_data import db_request
 from app.schemas.analysis import AnalysisRecord

@@ -154,9 +154,22 @@ export async function render() {
               <li>Available when you need it</li>
             </ul>
           </div>
-          <p class="benefit-note"><em>Chat backend integration is in progress. This capability will be available in a future release.</em></p>
+          <p class="benefit-note"><em>The conversational assistant is connected to the API and can guide you through questions, with official-source links when available.</em></p>
         </article>
       </div>
+    </section>
+
+    <section class="wrap section scheme-catalog-section">
+      <div class="page-hero">
+        <div class="eyebrow">OFFICIAL SOURCE DIRECTORY</div>
+        <h2>Explore trusted scheme portals</h2>
+        <p>Search the catalog for official government websites. Always confirm current eligibility, deadlines and application instructions at the source.</p>
+      </div>
+      <form id="scheme-search-form" class="scheme-search-form">
+        <input id="scheme-search" type="search" placeholder="Search: scholarship, farmer, housing, jobs…" aria-label="Search official scheme portals">
+        <button type="submit">Search</button>
+      </form>
+      <div id="scheme-catalog-results" class="scheme-catalog-results"><p>Loading official portals…</p></div>
     </section>
 
     <section class="wrap section" style="padding-bottom: 80px;">

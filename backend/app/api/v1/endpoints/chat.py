@@ -100,11 +100,7 @@ async def chat(payload: ChatRequest, request: Request, user: OptionalUser):
     source_items=_find_sources(payload.messages[-1].content)
     context=""
     if source_items:
-        context="
-
-Relevant official source portals (use these URLs in your answer; they are source directories, not verified eligibility determinations):
-"+ "
-".join("- "+item["title"]+": "+item["description"]+" Official URL: "+item["official_url"]+" Catalog verification date: "+str(item.get("verified_at","unknown")) for item in source_items)
+        context="\\n\\nRelevant official source portals (use these URLs in your answer; they are source directories, not verified eligibility determinations):\\n"+ "\\n".join("- "+item["title"]+": "+item["description"]+" Official URL: "+item["official_url"]+" Catalog verification date: "+str(item.get("verified_at","unknown")) for item in source_items)
     messages=[{"role":"system","content":SYSTEM_PROMPT+context}]
     messages.extend({"role":m.role,"content":m.content} for m in payload.messages)
     body={"model":c.ai_model,"messages":messages,"max_tokens":1200}

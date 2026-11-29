@@ -1,3 +1,42 @@
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'https://formsathi-api.onrender.com').replace(/\/$/, '')
+const conversation = []
+
+async function api(path, options = {}) {
+  const response = await fetch(API_BASE + path, options)
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.detail || data.message || `Request failed (${response.status})`)
+  return data
+}
+
+function renderAssistant(thread, text) {
+  const wrap = document.createElement('div')
+  wrap.className = 'chat-unavailable-message'
+  const mark = document.createElement('div')
+  mark.className = 'assistant-mark'
+  mark.textContent = 'F'
+  const content = document.createElement('div')
+  const title = document.createElement('strong')
+  title.textContent = 'FormSathi'
+  const body = document.createElement('p')
+  body.textContent = text
+  content.append(title, body)
+  wrap.append(mark, content)
+  thread.appendChild(wrap)
+}
+
+function renderUser(thread, text) {
+  const bubble = document.createElement('div')
+  bubble.className = 'chat-user-message'
+  bubble.textContent = text
+  thread.appendChild(bubble)
+}
+
+function setBusy(form, input, busy) {
+  form.querySelector('.composer-send').disabled = busy
+  input.disabled = busy
+  form.setAttribute('aria-busy', String(busy))
+}
+
 export async function render() {
   const main = document.getElementById('main')
   main.innerHTML = `
@@ -10,7 +49,7 @@ export async function render() {
         <a class="sidebar-item" href="/how-it-works">▤ <span>How it works</span></a>
         <a class="sidebar-item" href="/benefits">◈ <span>Benefits & services</span></a>
         <a class="sidebar-item" href="/safety">◇ <span>Safety & trust</span></a>
-        <div class="sidebar-bottom"><div class="sidebar-note">FormSathi helps you understand government support. Always verify requirements with official sources.</div><a href="/privacy">Privacy</a></div>
+        <div class="sidebar-bottom"><div class="sidebar-note">Guidance is informational. Verify requirements with official sources.</div><a href="/privacy">Privacy</a></div>
       </aside>
       <section class="chat-main">
         <header class="chat-top"><div class="chat-top-title">FormSathi <span>▾</span></div><a href="/" class="chat-top-link">Back to website</a></header>
@@ -28,41 +67,70 @@ export async function render() {
           </div>
         </div>
         <div class="chat-composer-wrap">
-          <div class="chat-connection-note"><span class="note-dot"></span> AI responses are not connected yet. Your message will not be answered by an AI.</div>
+          <div class="chat-connection-note"><span class="note-dot"></span> AI-powered assistance · verify important information with official sources</div>
           <form class="chat-composer" id="chat-form">
             <button type="button" class="composer-attach" id="attach-btn" title="Attach a document">＋</button>
             <input type="file" id="chat-file" hidden accept=".pdf,.png,.jpg,.jpeg">
             <textarea id="chat-input" rows="1" placeholder="Ask FormSathi anything..." aria-label="Message FormSathi"></textarea>
             <button class="composer-send" type="submit" aria-label="Send message">↑</button>
           </form>
-          <div class="composer-footer">FormSathi can help you prepare. Verify important details with official sources.</div>
+          <div class="composer-footer">FormSathi provides guidance—not official eligibility or approval.</div>
         </div>
       </section>
     </div>
   `
   const thread = document.getElementById('chat-thread')
-  const welcome = document.getElementById('chat-welcome')
   const input = document.getElementById('chat-input')
   const form = document.getElementById('chat-form')
-  const addMessage = (text) => {
-    if (welcome) welcome.remove()
-    const bubble = document.createElement('div')
-    bubble.className = 'chat-user-message'
-    bubble.textContent = text
-    thread.appendChild(bubble)
-    thread.scrollTop = thread.scrollHeight
-    document.querySelector('.chat-composer-wrap').scrollIntoView({behavior:'smooth',block:'end'})
-    const info = document.createElement('div')
-    info.className = 'chat-unavailable-message'
-    info.innerHTML = '<div class="assistant-mark">F</div><div><strong>FormSathi</strong><p>The AI chat service is not connected yet, so I can’t answer this message. Your message is shown here only in this session.</p></div>'
-    thread.appendChild(info)
-    thread.scrollTop = thread.scrollHeight
-    document.querySelector('.chat-composer-wrap').scrollIntoView({behavior:'smooth',block:'end'})
+  const composer = document.querySelector('.chat-composer-wrap')
+
+  const send = async (text) => {
+    if (!text.trim() || form.getAttribute('aria-busy') === 'true') return
+    document.getElementById('chat-welcome')?.remove()
+    renderUser(thread, text)
+    conversation.push({role:'user',content:text})
+    const pending = document.createElement('div')
+    pending.className='chat-unavailable-message'
+    pending.textContent='FormSathi is thinking…'
+    thread.appendChild(pending)
+    thread.scrollTop=thread.scrollHeight
+    setBusy(form,input,true)
+    try {
+      const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-12)})})
+      pending.remove()
+      renderAssistant(thread,result.reply)
+      conversation.push({role:'assistant',content:result.reply})
+    } catch(error) {
+      pending.remove()
+      renderAssistant(thread,`I couldn't connect right now. ${error.message}. Please try again in a moment.`)
+      conversation.pop()
+    } finally {
+      setBusy(form,input,false)
+      input.focus({preventScroll:true})
+      thread.scrollTop=thread.scrollHeight
+    }
   }
-  thread.addEventListener('click', e => { const btn=e.target.closest('.prompt-card'); if(btn){ input.value=btn.firstChild.textContent.trim(); input.focus({ preventScroll: true }); document.querySelector('.chat-composer-wrap').scrollIntoView({behavior:'smooth',block:'end'}); } })
-  form.addEventListener('submit', e => { e.preventDefault(); const text=input.value.trim(); if(!text) return; addMessage(text); input.value=''; input.style.height='auto' })
-  input.addEventListener('input', () => { input.style.height='auto'; input.style.height=Math.min(input.scrollHeight,150)+'px' })
-  document.getElementById('new-chat').addEventListener('click', () => render())
-  document.getElementById('attach-btn').addEventListener('click', () => document.getElementById('chat-file').click())
-  document.getElementById('chat-file').addEventListener('change', e => { const f=e.target.files?.[0]; if(f) { const notice=document.createElement('div'); notice.className='file-selected'; notice.textContent='Selected: '+f.name+' (upload is not connected yet)'; document.querySelector('.chat-composer-wrap').prepend(notice) } })
+
+  thread.addEventListener('click',e=>{const btn=e.target.closest('.prompt-card');if(btn){input.value=btn.firstChild.textContent.trim();input.focus({preventScroll:true})}})
+  form.addEventListener('submit',e=>{e.preventDefault();const text=input.value.trim();if(!text)return;input.value='';input.style.height='auto';send(text)})
+  input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,150)+'px'})
+  document.getElementById('new-chat').addEventListener('click',()=>render())
+  document.getElementById('attach-btn').addEventListener('click',()=>document.getElementById('chat-file').click())
+  document.getElementById('chat-file').addEventListener('change',async e=>{
+    const file=e.target.files?.[0]; if(!file)return
+    const notice=document.createElement('div');notice.className='file-selected';notice.textContent='Uploading and extracting '+file.name+'…';composer.prepend(notice)
+    const fd=new FormData();fd.append('file',file)
+    try{
+      const uploaded=await api('/api/v1/documents/upload',{method:'POST',body:fd})
+      notice.textContent=`Uploaded: ${file.name} · ${uploaded.processing_status}. Analyzing document…`
+      const analysis=await api(`/api/v1/documents/${uploaded.document_id}/analyze`,{method:'POST'})
+      const result=analysis.result
+      const readable=result?JSON.stringify(result,null,2):'The document was processed, but no structured findings were returned.'
+      renderUser(thread,`Please review my uploaded document: ${file.name}`)
+      renderAssistant(thread,`Document analysis ${analysis.status}.\n\n${readable}\n\nPlease verify extracted information against the original document and official sources.`)
+      notice.textContent=`Analysis finished: ${analysis.status} · ${file.name}`
+      thread.scrollTop=thread.scrollHeight
+    }catch(error){notice.textContent=`Upload/analysis failed: ${error.message}`}
+    e.target.value=''
+  })
 }

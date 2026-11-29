@@ -1,7 +1,8 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'https://formsathi-api.onrender.com').replace(/\/$/, '')
 import { getSession, signIn, signUp, signOut, authHeaders } from '../auth.js'
 
-const conversation = []\nlet chatSessionId = null
+const conversation = []
+let chatSessionId = null
 
 async function api(path, options = {}) {
   const response = await fetch(API_BASE + path, { ...options, headers: { ...(options.headers || {}), ...(options.auth ? await authHeaders() : {}) } })
@@ -119,7 +120,8 @@ export async function render() {
     try {
       const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-12),session_id:chatSessionId})})
       pending.remove()
-      chatSessionId=result.session_id||chatSessionId\n      renderAssistant(thread,result.reply,result.sources||[])
+      chatSessionId=result.session_id||chatSessionId
+      renderAssistant(thread,result.reply,result.sources||[])
       conversation.push({role:'assistant',content:result.reply})
     } catch(error) {
       pending.remove()

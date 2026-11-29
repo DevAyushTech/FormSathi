@@ -32,7 +32,7 @@ def _owned(user,document_id:UUID):
     rows=db_request(user,"documents","GET",f"id=eq.{document_id}&select=*")
     if not rows: raise HTTPException(status_code=404,detail="Document not found.")
     row=rows[0]
-    if row.get("owner_id")!=user.user_id: raise HTTPException(status_code=404,detail="Document not found.")
+    if row.get("user_id")!=user.user_id: raise HTTPException(status_code=404,detail="Document not found.")
     return row
 
 @router.post("/upload",status_code=201)
@@ -52,12 +52,12 @@ def upload(file:UploadFile,service:Service,user:CurrentUser):
         uploaded_to_storage=True
         payload=record.model_dump(mode="json")
         db_request(user,"documents","POST","",{
-            "id":str(metadata.document_id),"owner_id":user.user_id,
+            "id":str(metadata.document_id),"user_id":user.user_id,
             "original_filename":metadata.original_filename,"mime_type":file.content_type or "application/octet-stream",
-            "file_size":metadata.file_size,"storage_path":path,
-            "processing_status":metadata.processing_status,
+            "file_size_bytes":metadata.file_size,"storage_path":path,
+            "status":metadata.processing_status,
             "extracted_text":"\n".join(p.extracted_text for p in record.pages),
-            "extraction_metadata":{"page_count":metadata.page_count,"method":metadata.extraction_method,"warnings":metadata.warnings},
+            
             "document_payload":payload
         })
     except Exception:
@@ -72,7 +72,7 @@ def upload(file:UploadFile,service:Service,user:CurrentUser):
 def metadata(document_id:UUID,user:CurrentUser,service:Service):
     if settings.environment == "test": return service.repository.get(document_id).metadata
     row=_owned(user,document_id)
-    return row.get("extraction_metadata",{}) | {"document_id":row["id"],"original_filename":row["original_filename"],"file_size":row["file_size"],"processing_status":row["processing_status"]}
+    payload=row.get("document_payload") or {}; return payload.get("metadata",{})
 
 @router.get("/{document_id}/content")
 def content(document_id:UUID,user:CurrentUser,service:Service):

@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.core.auth import OptionalUser
+from app.core.auth import OptionalUser, CurrentUser
 from app.core.user_data import db_request
 
 router = APIRouter(prefix="/chat", tags=["Conversational assistance"])
@@ -99,6 +99,19 @@ def _find_sources(query: str) -> list[dict]:
         return [item for _, item in scored[:5]]
     except (httpx.HTTPError, ValueError, TypeError):
         return []
+
+@router.get("/sessions")
+def list_sessions(user: CurrentUser):
+    rows = db_request(user, "chat_sessions", "GET", "select=id,title,created_at,updated_at&order=updated_at.desc&limit=50")
+    return {"sessions": rows or []}
+
+@router.get("/sessions/{session_id}")
+def read_session(session_id: UUID, user: CurrentUser):
+    rows = db_request(user, "chat_sessions", "GET", f"id=eq.{session_id}&select=id,title,created_at,updated_at")
+    if not rows:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    messages = db_request(user, "chat_messages", "GET", f"session_id=eq.{session_id}&select=role,content,created_at&order=created_at.asc")
+    return {"session": rows[0], "messages": messages or []}
 
 @router.post("", response_model=ChatResponse)
 async def chat(payload: ChatRequest, request: Request, user: OptionalUser):

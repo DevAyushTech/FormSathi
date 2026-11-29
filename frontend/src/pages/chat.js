@@ -22,6 +22,16 @@ function renderAssistant(thread, text, sources = []) {
   const body = document.createElement('p')
   body.textContent = text
   content.append(title, body)
+  if (sources.length) {
+    const list=document.createElement('div');list.className='chat-source-list'
+    const label=document.createElement('small');label.textContent='Official sources';list.append(label)
+    sources.forEach(source=>{
+      if(!source.official_url||!source.official_url.startsWith('https://'))return
+      const a=document.createElement('a');a.href=source.official_url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=source.title;a.title=source.description||source.title
+      list.append(a)
+    })
+    content.append(list)
+  }
   wrap.append(mark, content)
   thread.appendChild(wrap)
 }

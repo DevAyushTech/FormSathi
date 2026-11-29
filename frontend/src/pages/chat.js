@@ -169,12 +169,12 @@ export async function render() {
       documentContext += `\n\nDocument: ${file.name}\nAnalysis status: ${analysis.status}\nExtracted findings: ${result?JSON.stringify(result):'No structured findings returned.'}`
       documentContext = documentContext.slice(-12000)
       persistChat()
-      renderUser(thread,`Please review my uploaded document: ${file.name}`)
-      renderAssistant(thread,`Document analysis ${analysis.status}.
-
-${readable}
-
-Please verify extracted information against the original document and official sources.`)
+      const uploadUser=`Please review my uploaded document: ${file.name}`
+      const uploadAssistant=`Document analysis ${analysis.status}.\n\n${readable}\n\nPlease verify extracted information against the original document and official sources.`
+      conversation.push({role:'user',content:uploadUser},{role:'assistant',content:uploadAssistant})
+      persistChat()
+      renderUser(thread,uploadUser)
+      renderAssistant(thread,uploadAssistant)
       notice.textContent=`Analysis finished: ${analysis.status} · ${file.name}`
       thread.scrollTop=thread.scrollHeight
     }catch(error){notice.textContent=`Upload/analysis failed: ${error.message}`}

@@ -1454,3 +1454,6 @@ img { content-visibility: auto; }
 .chat-history-item{background:transparent;border:0;color:#777;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:7px;padding:8px 9px;font:12px inherit;cursor:pointer}
 .chat-history-item:hover{background:#f2ede6;color:#49301e}
 .chat-history-list[hidden]{display:none!important}
+
+/* Chat history controls and voice assistance */
+.history-row{display:flex;align-items:center;gap:3px;min-width:0}.history-row .history-chat{flex:1;min-width:0;justify-content:flex-start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.history-delete{border:0;background:transparent;color:#999;font-size:18px;line-height:1;padding:5px 8px;border-radius:6px;opacity:.55;cursor:pointer}.history-row:hover .history-delete{opacity:1}.history-delete:hover{background:#f0e6dd;color:#8a3d20}.composer-voice{border:0;background:transparent;width:36px;height:36px;border-radius:50%;cursor:pointer;color:#5d4a3b;font-size:18px}.composer-voice:hover{background:#f4eee8}.composer-voice.voice-active{background:#f6dfd7;color:#a43d20;animation:voicePulse 1.2s infinite}@keyframes voicePulse{50%{box-shadow:0 0 0 5px #f6dfd766}}

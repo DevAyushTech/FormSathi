@@ -35,7 +35,8 @@ It helps users move from a document full of bureaucracy to a structured view of:
 - 📝 **Application guidance** — extract application methods, required information and deadlines when available.
 - 🔎 **Evidence-first answers** — keep extracted facts linked to the source page and supporting text.
 - 📄 **Document intelligence** — upload PDF and image documents and extract readable content.
-- 🤖 **AI conversational assistant** — chat through a citizen-safe, configurable AI endpoint.\n- 🤖 **AI-assisted document analysis** — opt-in analysis of extracted text using a configured compatible AI provider.
+- 🤖 **AI conversational assistant** — chat through a citizen-safe, configurable AI endpoint.
+- 🤖 **AI-assisted document analysis** — opt-in analysis of extracted text using a configured compatible AI provider.
 
 > **Principle:** AI should explain the source—not invent government rules. Evidence and uncertainty stay visible.
 
@@ -118,7 +119,8 @@ sequenceDiagram
 | Web application | **Vercel** | [form-sathi-eta.vercel.app](https://form-sathi-eta.vercel.app/) |
 | Backend API | **Render** | [formsathi-api.onrender.com](https://formsathi-api.onrender.com/) |
 | API health | FastAPI | [Health endpoint](https://formsathi-api.onrender.com/api/v1/health) |
-| Conversational endpoint | POST `/api/v1/chat` | Citizen-safe AI chat |\n| Interactive API docs | Swagger UI | [OpenAPI docs](https://formsathi-api.onrender.com/docs) |
+| Conversational endpoint | POST `/api/v1/chat` | Citizen-safe AI chat |
+| Interactive API docs | Swagger UI | [OpenAPI docs](https://formsathi-api.onrender.com/docs) |
 | Alternative API docs | ReDoc | [ReDoc](https://formsathi-api.onrender.com/redoc) |
 
 ---
@@ -234,7 +236,13 @@ Use the local URL printed by Vite.
 
 ---
 
-## 🔌 Integration configuration\n\nThe frontend uses the public Supabase anon/publishable key for sign-in; the backend uses the same public key to validate sessions and access user-scoped rows. Do not place a service-role key in either application. Apply every SQL migration under `supabase/migrations/` before enabling authenticated document workflows. Configure the frontend Vite variables and backend Supabase variables in the respective hosting environments.\n\n## 🧪 Quality checks\n\nGitHub Actions runs backend tests/lint and the Vite production build on pushes and pull requests.
+## 🔌 Integration configuration
+
+The frontend uses the public Supabase anon/publishable key for sign-in; the backend uses the same public key to validate sessions and access user-scoped rows. Do not place a service-role key in either application. Apply every SQL migration under `supabase/migrations/` before enabling authenticated document workflows. Configure the frontend Vite variables and backend Supabase variables in the respective hosting environments.
+
+## 🧪 Quality checks
+
+GitHub Actions runs backend tests/lint and the Vite production build on pushes and pull requests.
 
 From the backend directory:
 
@@ -252,21 +260,24 @@ The test suite uses generated documents and provider doubles; it does not requir
 
 FormSathi is a prototype and **not an official government service**.
 
-- Analysis is opt-in; uploading a document does not automatically call an AI provider.
-- Choose an AI provider appropriate for the sensitivity of the submitted document.
-- Extracted evidence establishes traceability, not guaranteed semantic correctness.
-- Original documents and extracted payloads are stored in a private Supabase bucket and RLS-protected tables. Authenticated chat sessions and analysis records are stored in Supabase.
-- Supabase Auth is used for document workflows; document ownership is enforced through RLS-scoped requests. The Supabase SQL migrations must be applied to the deployed project before those workflows work.\n- Original uploads are stored in a private Supabase Storage bucket; extracted page payloads and analysis records are stored in Supabase.\n- Analysis execution still uses local temporary working files on the API instance; this is only a processing cache, not the system of record.\n- Encryption-at-rest is delegated to the hosting/storage provider; background processing and recovery are not yet implemented.
-- The API's local processing cache is ephemeral; durable originals and extracted payloads are stored in Supabase. Avoid uploading highly sensitive documents until the product's security review is complete.
-- Scheme eligibility and application decisions must be confirmed with the official government source or department.
+- Document analysis is opt-in; uploading does not automatically call an AI provider.
+- Use an AI provider appropriate for the sensitivity of the document.
+- Extracted evidence improves traceability but is not a guarantee of semantic correctness.
+- Original uploads and extracted payloads are stored in a private Supabase Storage bucket and RLS-protected tables.
+- Authenticated users can save chat sessions and document analysis records in Supabase.
+- The Supabase SQL migrations must be applied to the deployed project and Vercel's public Supabase environment variables must be configured before authenticated workflows work.
+- The backend uses temporary local files only as a processing cache; durable data is stored in Supabase.
+- Encryption-at-rest is provided by the hosting/storage providers. Background jobs, retries across restarts, and full recovery are not implemented yet.
+- Verify eligibility, deadlines, benefit amounts, and application decisions with the official department.
 
-**Never commit secrets.** Keep API keys and private environment values in deployment settings or a local `.env` file excluded from Git.
-
----
+**Never commit secrets.** Keep API keys and private environment values in deployment settings or local `.env` files excluded from Git.
 
 ## 🗺️ Roadmap
 
-- [x] Supabase authentication and per-user document ownership\n- [x] Private Supabase document storage and RLS\n- [x] Persist document analyses and authenticated chat history\n- [x] Official government source portal catalog and retrieval
+- [x] Supabase authentication and per-user document ownership
+- [x] Private Supabase document storage and RLS
+- [x] Persist document analyses and authenticated chat history
+- [x] Official government source portal catalog and retrieval
 - [ ] Persistent object storage and database-backed metadata
 - [ ] Production-grade encrypted document storage
 - [ ] Background processing, retry and recovery

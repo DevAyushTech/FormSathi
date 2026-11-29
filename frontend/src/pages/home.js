@@ -2,7 +2,7 @@ export async function render() {
   const main = document.getElementById('main')
   main.innerHTML = `
     <section class="fs-home-hero">
-      <img class="fs-home-hero-image" src="/images/hero-government.jpg" alt="" fetchpriority="high" decoding="async" aria-hidden="true">
+      <div class="fs-home-hero-bg" aria-hidden="true"></div>
       <div class="fs-home-hero-inner wrap">
         <span class="fs-home-kicker">A CITIZEN'S GUIDE TO GOVERNMENT SCHEMES</span>
         <h1>Government Schemes,<br><span>Made Simple.</span></h1>

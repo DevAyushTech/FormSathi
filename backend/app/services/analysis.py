@@ -35,12 +35,14 @@ from app.services.analysis_merge import merge
 
 
 def retry_delay(attempt: int, rate_limited: bool = False) -> float:
-    base = 5.0 if rate_limited else 0.5
-    cap = min(30.0, base * (2 ** (attempt - 1)))
-    delay = random.uniform(0, cap)
+    # Exponential backoff with jitter. Honor Retry-After up to one minute so
+    # that a 429 response does not cause an immediate retry storm.
+    base = 10.0 if rate_limited else 1.0
+    cap = min(60.0, base * (2 ** (attempt - 1)))
+    delay = random.uniform(cap / 2, cap)
     retry_after = (response_info.get() or {}).get("retry_after_seconds")
     if isinstance(retry_after, (int, float)):
-        delay = max(delay, min(30.0, retry_after))
+        delay = max(delay, min(60.0, retry_after))
     return round(delay, 3)
 
 
@@ -299,7 +301,6 @@ class AnalysisService:
                             last_error,
                             (
                                 ConfigurationError,
-                                ProviderBusy,
                                 ProviderQuotaExceeded,
                             ),
                         ):

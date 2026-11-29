@@ -1449,3 +1449,8 @@ img { content-visibility: auto; }
 .chat-source-list a{display:inline-block;background:#f5eee5;border:1px solid #e2d2c0;border-radius:7px;padding:5px 8px;color:#5b3b23;font-size:11px;text-decoration:none}
 @media(max-width:900px){.scheme-catalog-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.scheme-search-form{flex-direction:column}.scheme-search-form button{min-height:44px}.scheme-catalog-results{grid-template-columns:1fr}}
+
+.chat-history-list{display:flex;flex-direction:column;gap:4px;padding:4px 0;max-height:240px;overflow:auto}
+.chat-history-item{background:transparent;border:0;color:#777;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-radius:7px;padding:8px 9px;font:12px inherit;cursor:pointer}
+.chat-history-item:hover{background:#f2ede6;color:#49301e}
+.chat-history-list[hidden]{display:none!important}

@@ -6,13 +6,15 @@
 **A citizen-first navigator that turns confusing government scheme documents into clear, evidence-backed guidance.**
 
 <p>
-  <a href="https://form-sathi-eta.vercel.app/"><strong>🌐 Live Web App</strong></a> ·
+  <a href="https://form-saathi.netlify.app/"><strong>🌐 Live Web App (Netlify)</strong></a> ·
+  <a href="https://form-sathi-eta.vercel.app/"><strong>Backup Deployment (Vercel)</strong></a> ·
   <a href="https://formsathi-api.onrender.com/"><strong>⚙️ Live API</strong></a> ·
   <a href="https://formsathi-api.onrender.com/docs"><strong>📚 API Docs</strong></a> ·
   <a href="https://github.com/sonalisharmas2006-oss/FormSathi"><strong>💻 Source Code</strong></a>
 </p>
 
-![Frontend](https://img.shields.io/badge/Frontend-Vercel-black?logo=vercel)
+![Frontend](https://img.shields.io/badge/Frontend-Netlify-00C7B7?logo=netlify)
+![Backup](https://img.shields.io/badge/Backup-Vercel-black?logo=vercel)
 ![Backend](https://img.shields.io/badge/API-Render-46E3B7?logo=render)
 ![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi)
@@ -49,7 +51,7 @@ The architecture below reflects the current codebase and deployment topology. Th
 ```mermaid
 flowchart TD
     Citizen["👤 Citizen / User"] --> Web["FormSathi Web App"]
-    Web -->|HTTPS| Vercel["Vercel · Frontend Hosting"]
+    Web -->|HTTPS| Netlify["Netlify · Primary Frontend Hosting"]
     Vercel --> UI["Responsive UI · Multi-page Vite App"]
     UI --> Router["Client-side Router"]
     Router --> Pages["Home · Benefits · About · Safety · Chat"]
@@ -116,7 +118,8 @@ sequenceDiagram
 
 | Layer | Platform | URL |
 |---|---|---|
-| Web application | **Vercel** | [form-sathi-eta.vercel.app](https://form-sathi-eta.vercel.app/) |
+| Web application (primary) | **Netlify** | [form-saathi.netlify.app](https://form-saathi.netlify.app/) |
+| Backup web application | **Vercel** | [form-sathi-eta.vercel.app](https://form-sathi-eta.vercel.app/) |
 | Backend API | **Render** | [formsathi-api.onrender.com](https://formsathi-api.onrender.com/) |
 | API health | FastAPI | [Health endpoint](https://formsathi-api.onrender.com/api/v1/health) |
 | Conversational endpoint | POST `/api/v1/chat` | Citizen-safe AI chat |
@@ -155,7 +158,7 @@ Structured results are checked against the response schema and source text. Evid
 | OCR | Tesseract (optional/configurable) |
 | AI | Configurable OpenAI-compatible provider adapter |
 | Persistence (current) | Local originals + JSON records |
-| Deployment | Vercel (frontend) · Render (API) |
+| Deployment | Netlify (primary frontend) · Vercel (backup frontend) · Render (API) |
 | Testing & quality | Pytest · Ruff |
 
 ---
@@ -300,6 +303,6 @@ If you are exploring the project, start with the live app, inspect the API docs,
 
 **Making public benefits easier to understand—one document at a time. 🇮🇳**
 
-[Live App](https://form-sathi-eta.vercel.app/) · [API](https://formsathi-api.onrender.com/) · [API Docs](https://formsathi-api.onrender.com/docs)
+[Live App (Netlify)](https://form-saathi.netlify.app/) · [Backup (Vercel)](https://form-sathi-eta.vercel.app/) · [API](https://formsathi-api.onrender.com/) · [API Docs](https://formsathi-api.onrender.com/docs)
 
 </div>

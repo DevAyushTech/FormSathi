@@ -1,5 +1,9 @@
 """Citizen-safe conversational assistance endpoint."""
 from typing import Literal
+from collections import defaultdict, deque
+from threading import Lock
+from time import monotonic
+from fastapi import Request
 
 import httpx
 from fastapi import APIRouter, HTTPException
@@ -8,6 +12,22 @@ from pydantic import BaseModel, Field
 from app.config import settings
 
 router = APIRouter(prefix="/chat", tags=["Conversational assistance"])
+
+_LIMIT = 15
+_WINDOW = 60.0
+_BUCKETS: dict[str, deque[float]] = defaultdict(deque)
+_BUCKET_LOCK = Lock()
+
+def _rate_allowed(key: str) -> bool:
+    now = monotonic()
+    with _BUCKET_LOCK:
+        bucket = _BUCKETS[key]
+        while bucket and now - bucket[0] >= _WINDOW:
+            bucket.popleft()
+        if len(bucket) >= _LIMIT:
+            return False
+        bucket.append(now)
+        return True
 
 SYSTEM_PROMPT = """You are FormSathi, a careful Indian government-benefits information assistant.
 Help users understand public welfare schemes, scholarships, documents and application processes.
@@ -34,7 +54,10 @@ class ChatResponse(BaseModel):
     disclaimer: str = "Guidance only. Verify scheme details with the official government source."
 
 @router.post("", response_model=ChatResponse)
-async def chat(payload: ChatRequest):
+async def chat(payload: ChatRequest, request: Request):
+    ip = request.client.host if request.client else 'unknown'
+    if not _rate_allowed(ip):
+        raise HTTPException(status_code=429, detail='Rate limit reached. Please wait before trying again.')
     c = settings
     key = c.ai_api_key.get_secret_value().strip() if c.ai_api_key else ""
     base = str(c.ai_base_url).rstrip("/")

@@ -38,7 +38,7 @@ def storage_delete(user: AuthenticatedUser, path: str):
     url=settings.supabase_url.rstrip()+"/storage/v1/object/"+settings.supabase_bucket_name
     try:
         with httpx.Client(timeout=20) as client:
-            response=client.delete(url,headers=_headers(user),json={"prefixes":[path]})
+            response=client.request("DELETE",url,headers=_headers(user),json={"prefixes":[path]})
         if response.status_code>=400:
             raise HTTPException(status_code=502,detail="Could not delete document from private storage.")
     except httpx.HTTPError:

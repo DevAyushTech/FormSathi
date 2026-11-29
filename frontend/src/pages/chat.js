@@ -1,5 +1,7 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'https://formsathi-api.onrender.com').replace(/\/$/, '')
-import { getSession, signIn, signUp, signOut, authHeaders, isAuthConfigured } from '../auth.js'\n\nconst conversation = []
+import { getSession, signIn, signUp, signOut, authHeaders, isAuthConfigured } from '../auth.js'
+
+const conversation = []
 
 async function api(path, options = {}) {
   const response = await fetch(API_BASE + path, { ...options, headers: { ...(options.headers || {}), ...(options.auth ? authHeaders() : {}) } })
@@ -66,7 +68,8 @@ export async function render() {
             </div>
           </div>
         </div>
-        <div class="chat-composer-wrap">\n          <div id="auth-inline" class="file-selected"></div>
+        <div class="chat-composer-wrap">
+          <div id="auth-inline" class="file-selected"></div>
           <div class="chat-connection-note"><span class="note-dot"></span> AI-powered assistance · verify important information with official sources</div>
           <form class="chat-composer" id="chat-form">
             <button type="button" class="composer-attach" id="attach-btn" title="Attach a document">＋</button>
@@ -82,7 +85,15 @@ export async function render() {
   const thread = document.getElementById('chat-thread')
   const input = document.getElementById('chat-input')
   const form = document.getElementById('chat-form')
-  const composer = document.querySelector('.chat-composer-wrap')\n  const authBox = document.getElementById('auth-inline')\n  const showAuth = () => {\n    const session=getSession()\n    if(session?.user){authBox.textContent='Signed in · '+(session.user.email||'Account');const out=document.createElement('button');out.textContent='Sign out';out.onclick=async()=>{await signOut();showAuth()};authBox.append(' ',out);return}\n    authBox.innerHTML='Documents require sign-in. <button id=\"auth-open\">Sign in / Create account</button>'\n    authBox.querySelector('#auth-open').onclick=()=>{authBox.innerHTML='<form id=\"auth-form\"><input name=\"email\" type=\"email\" required placeholder=\"Email\"><input name=\"password\" type=\"password\" required minlength=\"6\" placeholder=\"Password\"><input name=\"name\" placeholder=\"Name (for signup)\"><button type=\"submit\">Sign in</button><button type=\"button\" id=\"signup\">Create account</button><button type=\"button\" id=\"auth-cancel\">Cancel</button><span id=\"auth-error\"></span></form>';const form=authBox.querySelector('#auth-form');form.onsubmit=async ev=>{ev.preventDefault();try{await signIn(form.email.value,form.password.value);showAuth()}catch(err){authBox.querySelector('#auth-error').textContent=err.message}};authBox.querySelector('#signup').onclick=async()=>{try{const d=await signUp(form.email.value,form.password.value,form.name.value);if(!d.access_token)authBox.querySelector('#auth-error').textContent='Check your email to confirm your account, then sign in.';else showAuth()}catch(err){authBox.querySelector('#auth-error').textContent=err.message}};authBox.querySelector('#auth-cancel').onclick=showAuth}\n  }\n  showAuth()
+  const composer = document.querySelector('.chat-composer-wrap')
+  const authBox = document.getElementById('auth-inline')
+  const showAuth = () => {
+    const session=getSession()
+    if(session?.user){authBox.textContent='Signed in · '+(session.user.email||'Account');const out=document.createElement('button');out.textContent='Sign out';out.onclick=async()=>{await signOut();showAuth()};authBox.append(' ',out);return}
+    authBox.innerHTML='Documents require sign-in. <button id=\"auth-open\">Sign in / Create account</button>'
+    authBox.querySelector('#auth-open').onclick=()=>{authBox.innerHTML='<form id=\"auth-form\"><input name=\"email\" type=\"email\" required placeholder=\"Email\"><input name=\"password\" type=\"password\" required minlength=\"6\" placeholder=\"Password\"><input name=\"name\" placeholder=\"Name (for signup)\"><button type=\"submit\">Sign in</button><button type=\"button\" id=\"signup\">Create account</button><button type=\"button\" id=\"auth-cancel\">Cancel</button><span id=\"auth-error\"></span></form>';const form=authBox.querySelector('#auth-form');form.onsubmit=async ev=>{ev.preventDefault();try{await signIn(form.email.value,form.password.value);showAuth()}catch(err){authBox.querySelector('#auth-error').textContent=err.message}};authBox.querySelector('#signup').onclick=async()=>{try{const d=await signUp(form.email.value,form.password.value,form.name.value);if(!d.access_token)authBox.querySelector('#auth-error').textContent='Check your email to confirm your account, then sign in.';else showAuth()}catch(err){authBox.querySelector('#auth-error').textContent=err.message}};authBox.querySelector('#auth-cancel').onclick=showAuth}
+  }
+  showAuth()
 
   const send = async (text) => {
     if (!text.trim() || form.getAttribute('aria-busy') === 'true') return
@@ -116,8 +127,10 @@ export async function render() {
   input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,150)+'px'})
   document.getElementById('new-chat').addEventListener('click',()=>render())
   document.getElementById('attach-btn').addEventListener('click',()=>document.getElementById('chat-file').click())
-  const noticeAuth=()=>{authBox.scrollIntoView({behavior:'smooth',block:'center'});authBox.style.border='1px solid #a87542';authBox.textContent='Please sign in above to upload and analyze a private document.'}\n  document.getElementById('chat-file').addEventListener('change',async e=>{
-    const file=e.target.files?.[0]; if(!file)return\n    if(!getSession()?.access_token){noticeAuth();e.target.value='';return}
+  const noticeAuth=()=>{authBox.scrollIntoView({behavior:'smooth',block:'center'});authBox.style.border='1px solid #a87542';authBox.textContent='Please sign in above to upload and analyze a private document.'}
+  document.getElementById('chat-file').addEventListener('change',async e=>{
+    const file=e.target.files?.[0]; if(!file)return
+    if(!getSession()?.access_token){noticeAuth();e.target.value='';return}
     const notice=document.createElement('div');notice.className='file-selected';notice.textContent='Uploading and extracting '+file.name+'…';composer.prepend(notice)
     const fd=new FormData();fd.append('file',file)
     try{
@@ -127,7 +140,11 @@ export async function render() {
       const result=analysis.result
       const readable=result?JSON.stringify(result,null,2):'The document was processed, but no structured findings were returned.'
       renderUser(thread,`Please review my uploaded document: ${file.name}`)
-      renderAssistant(thread,`Document analysis ${analysis.status}.\n\n${readable}\n\nPlease verify extracted information against the original document and official sources.`)
+      renderAssistant(thread,`Document analysis ${analysis.status}.
+
+${readable}
+
+Please verify extracted information against the original document and official sources.`)
       notice.textContent=`Analysis finished: ${analysis.status} · ${file.name}`
       thread.scrollTop=thread.scrollHeight
     }catch(error){notice.textContent=`Upload/analysis failed: ${error.message}`}

@@ -1378,3 +1378,31 @@ img { content-visibility: auto; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Hero image is an eager, high-priority HTML image to prevent late background painting. */
+.fs-home-hero-image{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 46%;z-index:-1;display:block}
+.fs-home-hero-bg{background-image:none!important}
+/* Chat: keep the composer visible, reduce empty vertical space and bring prompts to input. */
+.chatgpt-shell{height:calc(100dvh - 80px);min-height:0;max-height:calc(100dvh - 80px);overflow:hidden}
+.chat-main{min-height:0;overflow:hidden}
+.chat-thread{min-height:0;padding:20px 22px 18px;gap:16px}
+.chat-welcome{margin:8px auto 14px;padding:6px 0;gap:0}
+.welcome-symbol{margin-bottom:12px}
+.chat-welcome p{margin:8px 0 16px}
+.prompt-grid{gap:9px}
+.prompt-card{min-height:58px;padding:12px}
+.chat-composer-wrap{margin-bottom:8px}
+.chat-connection-note{margin-bottom:5px}
+.composer-footer{margin-top:4px}
+@media(max-width:760px){
+ .chatgpt-shell{height:calc(100dvh - 64px);max-height:calc(100dvh - 64px);min-height:0}
+ .chat-thread{padding:12px 10px 8px;gap:12px}
+ .chat-welcome{margin:4px auto 8px;padding:4px 0}
+ .welcome-symbol{width:36px;height:36px;margin-bottom:9px}
+ .chat-welcome p{font-size:13px;margin:6px 0 12px}
+ .prompt-grid{gap:8px}
+ .prompt-card{min-height:54px;padding:10px;font-size:12px}
+ .chat-composer-wrap{width:calc(100% - 18px);margin:0 auto 6px}
+ .chat-connection-note{font-size:10px}
+ .composer-footer{font-size:9px}
+}

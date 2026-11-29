@@ -1409,3 +1409,19 @@ img { content-visibility: auto; }
 #main.route-loading{min-height:100vh;background:var(--cream)}
 #main:has(.chatgpt-shell){min-height:0;padding:0}
 @media(max-width:760px){#main:has(.chatgpt-shell){min-height:0}}
+
+
+/* Mobile chat visibility and viewport layout fix */
+@media (max-width: 760px) {
+  body:has(.chatgpt-shell) { min-height: 100dvh; }
+  #main:has(.chatgpt-shell) { display:block!important; width:100%; margin:0; padding:0!important; overflow:visible; }
+  .chatgpt-shell { display:grid!important; grid-template-columns:minmax(0,1fr)!important; width:100%; height:calc(100dvh - 190px)!important; min-height:420px!important; max-height:none!important; margin:0!important; border:0!important; overflow:hidden!important; }
+  .chat-main { display:flex!important; width:100%; height:100%; min-height:0!important; overflow:hidden!important; }
+  .chat-top { flex:0 0 48px; }
+  .chat-thread { display:flex!important; flex:1 1 auto!important; width:100%; min-height:0!important; overflow-y:auto!important; }
+  .chat-welcome { display:flex!important; visibility:visible!important; opacity:1!important; }
+  .chat-composer-wrap { display:block!important; flex:0 0 auto; }
+}
+@media (max-width: 420px) {
+  .chatgpt-shell { height:calc(100dvh - 190px)!important; min-height:390px!important; }
+}

@@ -281,7 +281,8 @@ FormSathi is a prototype and **not an official government service**.
 - [x] Durable private object storage and database-backed document metadata
 - [x] Provider-managed encryption at rest
 - [ ] Background processing, retry and recovery
-- [x] Official portal discovery with keyword retrieval\n- [ ] Automated source freshness checks and scheme-specific verified records
+- [x] Official portal discovery with keyword retrieval
+- [ ] Automated source freshness checks and scheme-specific verified records
 - [ ] Multilingual extraction and citizen-friendly explanations
 - [ ] Accessibility-first guided application journeys
 - [ ] Explainable eligibility checklist with evidence

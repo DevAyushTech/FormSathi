@@ -257,8 +257,13 @@ async def retrieve(query: str, *, transport: httpx.AsyncBaseTransport | None = N
                     "official_url": candidate["url"],
                     "description": candidate["snippet"] or excerpt[:500],
                     "excerpt": excerpt[:MAX_PAGE_CHARS],
-                    "source_type": "official_government" if candidate["tier"] == 1 else "institutional",
+                    "source_type": (
+                        ("official_government_page" if page_text else "official_search_snippet")
+                        if candidate["tier"] == 1
+                        else ("institutional_page" if page_text else "institutional_search_snippet")
+                    ),
                     "is_official": candidate["tier"] == 1,
+                    "page_accessed": bool(page_text),
                     "retrieved_at": datetime.now(UTC).isoformat(),
                 })
     except (httpx.HTTPError, ValueError, TypeError, OSError):

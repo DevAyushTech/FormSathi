@@ -6,12 +6,10 @@ Fetched pages are treated as untrusted data and are never executed.
 """
 from __future__ import annotations
 
-import asyncio
 import ipaddress
 import re
 import socket
 import time
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from threading import Lock
@@ -202,17 +200,34 @@ async def retrieve(query: str, *, transport: httpx.AsyncBaseTransport | None = N
             parser.feed(search_response.text)
             candidates = []
             seen = set()
-            for row in parser.results[:MAX_SEARCH_RESULTS]:
-                url = _normalise_url(row.get("href", ""))
-                if not url or url in seen or _domain_tier(url) == 99:
-                    continue
-                seen.add(url)
-                candidates.append({
-                    "title": re.sub(r"\s+", " ", row.get("title", "")).strip()[:180],
-                    "url": url,
-                    "snippet": re.sub(r"\s+", " ", row.get("snippet", "")).strip()[:700],
-                    "tier": _domain_tier(url),
-                })
+
+            def collect(rows):
+                for row in rows[:MAX_SEARCH_RESULTS]:
+                    url = _normalise_url(row.get("href", ""))
+                    tier = _domain_tier(url) if url else 99
+                    if not url or url in seen or tier == 99:
+                        continue
+                    seen.add(url)
+                    candidates.append({
+                        "title": re.sub(r"\\s+", " ", row.get("title", "")).strip()[:180],
+                        "url": url,
+                        "snippet": re.sub(r"\\s+", " ", row.get("snippet", "")).strip()[:700],
+                        "tier": tier,
+                    })
+
+            collect(parser.results)
+            if not candidates:
+                # Institutional fallback is attempted only when no official government
+                # result is available; general blogs and commercial SEO sites are rejected.
+                fallback = await client.get(
+                    SEARCH_URL,
+                    params={"q": f"{clean} India scheme university institutional source site:ac.in OR site:edu.in"},
+                    timeout=SEARCH_TIMEOUT,
+                )
+                fallback.raise_for_status()
+                parser = _SearchParser()
+                parser.feed(fallback.text)
+                collect(parser.results)
             candidates.sort(key=lambda item: (item["tier"], not bool(item["snippet"])))
             for candidate in candidates[:MAX_FETCHED_SOURCES]:
                 page_response = await _get(client, candidate["url"], PAGE_TIMEOUT)
@@ -237,7 +252,8 @@ async def retrieve(query: str, *, transport: httpx.AsyncBaseTransport | None = N
         results = []
 
     with _CACHE_LOCK:
-        _CACHE[key] = (time.monotonic() + (CACHE_TTL_SECONDS if results else _FAILURE_TTL_SECONDS),
+        fresh_ttl = 20 * 60 if re.search(r"deadline|date|amount|rate|eligib|document|apply|application|renewal", clean, re.I) else CACHE_TTL_SECONDS
+        _CACHE[key] = (time.monotonic() + (fresh_ttl if results else _FAILURE_TTL_SECONDS),
                        [dict(item) for item in results])
     return results
 

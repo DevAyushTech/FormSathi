@@ -50,6 +50,12 @@ def _normalise_url(raw: str) -> str | None:
         if target:
             value = target[0]
             parsed = urlparse(value)
+    elif parsed.netloc.lower() in {"google.com", "www.google.com"} and parsed.path == "/url":
+        params = parse_qs(parsed.query)
+        target = params.get("q", []) or params.get("url", [])
+        if target:
+            value = target[0]
+            parsed = urlparse(value)
     if parsed.scheme != "https" or not parsed.hostname:
         return None
     host = parsed.hostname.lower().rstrip(".")
@@ -104,6 +110,32 @@ class _SearchParser(HTMLParser):
             if self.results:
                 self.results[-1]["snippet"] = self._snippet["text"].strip()
             self._snippet = None
+
+
+class _GoogleParser(HTMLParser):
+    """Extract external links from Google result anchors; domain filtering happens later."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.results: list[dict] = []
+        self._anchor: dict | None = None
+
+    def handle_starttag(self, tag: str, attrs):
+        if tag == "a":
+            attrs = dict(attrs)
+            href = attrs.get("href", "")
+            if href:
+                self._anchor = {"href": href, "title": ""}
+
+    def handle_data(self, data: str):
+        if self._anchor is not None:
+            self._anchor["title"] += data
+
+    def handle_endtag(self, tag: str):
+        if tag == "a" and self._anchor is not None:
+            title = self._anchor["title"].strip()
+            if title:
+                self.results.append(self._anchor)
+            self._anchor = None
 
 
 class _TextParser(HTMLParser):
@@ -195,10 +227,8 @@ async def retrieve(query: str, *, transport: httpx.AsyncBaseTransport | None = N
             search_response = await client.get(
                 SEARCH_URL,
                 params={"q": f"{clean} India government official scheme eligibility site:gov.in OR site:nic.in"},
+                timeout=SEARCH_TIMEOUT,
             )
-            search_response.raise_for_status()
-            parser = _SearchParser()
-            parser.feed(search_response.text)
             candidates = []
             seen = set()
 
@@ -216,19 +246,41 @@ async def retrieve(query: str, *, transport: httpx.AsyncBaseTransport | None = N
                         "tier": tier,
                     })
 
-            collect(parser.results)
-            if not candidates:
-                # Institutional fallback is attempted only when no official government
-                # result is available; general blogs and commercial SEO sites are rejected.
-                fallback = await client.get(
-                    SEARCH_URL,
-                    params={"q": f"{clean} India scheme university institutional source site:ac.in OR site:edu.in"},
-                    timeout=SEARCH_TIMEOUT,
-                )
-                fallback.raise_for_status()
+            if search_response.status_code < 400:
                 parser = _SearchParser()
-                parser.feed(fallback.text)
+                parser.feed(search_response.text)
                 collect(parser.results)
+
+            if not candidates:
+                # Second independent free search provider; no key or paid API required.
+                try:
+                    google_response = await client.get(
+                        "https://www.google.com/search",
+                        params={"q": f"{clean} India government official scheme site:gov.in OR site:nic.in", "num": "8"},
+                        timeout=SEARCH_TIMEOUT,
+                    )
+                    if google_response.status_code < 400:
+                        parser = _GoogleParser()
+                        parser.feed(google_response.text)
+                        collect(parser.results)
+                except httpx.HTTPError:
+                    pass
+
+            if not candidates:
+                # Institutional fallback is attempted only when neither provider finds
+                # an official government result. General blogs and SEO sites are rejected.
+                try:
+                    fallback = await client.get(
+                        SEARCH_URL,
+                        params={"q": f"{clean} India scheme university institutional source site:ac.in OR site:edu.in"},
+                        timeout=SEARCH_TIMEOUT,
+                    )
+                    if fallback.status_code < 400:
+                        parser = _SearchParser()
+                        parser.feed(fallback.text)
+                        collect(parser.results)
+                except httpx.HTTPError:
+                    pass
             candidates.sort(key=lambda item: (item["tier"], not bool(item["snippet"])))
             for candidate in candidates[:MAX_FETCHED_SOURCES]:
                 page_response = await _get(client, candidate["url"], PAGE_TIMEOUT)

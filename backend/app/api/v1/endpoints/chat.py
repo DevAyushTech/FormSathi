@@ -139,7 +139,7 @@ async def chat(payload: ChatRequest, request: Request):
     if not valid_config:
         raise HTTPException(status_code=503, detail="Conversational AI is not configured.")
 
-    transcript = " ".join(m.content for m in reversed(payload.messages[-8:]))
+    transcript = " ".join(m.content for m in reversed(payload.messages[-8:]) if m.role == "user")
     source_items = await _find_sources(transcript) if should_retrieve(transcript) else []
     source_context = ""
     if source_items:

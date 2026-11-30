@@ -25,8 +25,7 @@ function restoreChat(){
   } catch {}
 }
 async function api(path, options = {}) {
-  const {auth,...requestOptions}=options
-  const response = await fetch(API_BASE + path, requestOptions)
+  const response = await fetch(API_BASE + path, options)
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.detail || data.message || `Request failed (${response.status})`)
   return data
@@ -154,6 +153,7 @@ export async function render({restore = true} = {}) {
 
   const send = async (text) => {
     if (!text.trim() || form.getAttribute('aria-busy') === 'true') return
+    if(voiceActive){voiceWaitingForReply=true;try{recognition?.stop()}catch{};setVoiceStatus('Thinking…')}
     document.getElementById('chat-welcome')?.remove()
     chatSessionId ||= crypto.randomUUID()
     renderUser(thread, text)

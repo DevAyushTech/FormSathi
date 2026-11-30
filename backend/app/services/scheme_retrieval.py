@@ -30,7 +30,7 @@ _CACHE: dict[str, tuple[float, list[dict]]] = {}
 _CACHE_LOCK = Lock()
 
 _SCHEME_TERMS = re.compile(
-    r"\b(scheme|yojana|scholarship|fellowship|pension|subsidy|benefit|"
+    r"\b(scheme|yojana|scholarships?|fellowships?|pension|subsidy|benefit|"
     r"government|sarkari|eligib|application|apply|deadline|documents|"
     r"financial assistance|welfare|kanyashree|lakshmir|svmcm|pm.?kisan|"
     r"ayushman|nsp|post.?matric|pre.?matric|sc.?st|obc|ews|widow|farmer)\b",

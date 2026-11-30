@@ -90,6 +90,9 @@ def test_rejects_commercial_results_and_uses_institutional_fallback():
                 text=result_html("https://university.ac.in/scholarships"),
                 headers={"content-type": "text/html"},
             )
+        if request.url.host == "www.google.com":
+            return httpx.Response(200, text="<html>No official result</html>",
+                                  headers={"content-type": "text/html"})
         return httpx.Response(200, text="<p>Institutional scholarship information.</p>", headers={"content-type": "text/html"})
 
     found = asyncio.run(retrieval.retrieve(
@@ -125,7 +128,7 @@ def test_search_rate_limit_fails_gracefully_and_caches_failure():
     second = asyncio.run(retrieval.retrieve("PM Kisan scheme", transport=transport))
 
     assert first == second == []
-    assert calls == 1
+    assert calls == 3  # Both providers and institutional fallback were attempted once.
 
 
 def test_empty_search_results_return_no_sources():
@@ -142,7 +145,7 @@ def test_empty_search_results_return_no_sources():
     ))
 
     assert found == []
-    assert calls == 2  # Government search, then the institutional fallback.
+    assert calls == 3  # DDG government search, Google fallback, then DDG institutional fallback.
 
 
 def test_government_redirect_to_untrusted_domain_is_blocked():
@@ -201,3 +204,34 @@ def test_official_pdf_notification_is_text_extracted_with_page_numbers():
     assert len(found) == 1
     assert "[Page 1]" in found[0]["excerpt"]
     assert "Scholarship eligibility" in found[0]["excerpt"]
+
+
+
+def test_google_is_used_when_duckduckgo_has_no_results():
+    def handler(request):
+        if request.url.host == "html.duckduckgo.com":
+            return httpx.Response(429, text="temporarily rate limited")
+        if request.url.host == "www.google.com":
+            return httpx.Response(
+                200,
+                text='<a href="https://pmkisan.gov.in/">PM-KISAN official portal</a>',
+                headers={"content-type": "text/html"},
+            )
+        return httpx.Response(
+            200, text="<html><p>PM-KISAN official beneficiary information.</p></html>",
+            headers={"content-type": "text/html"},
+        )
+
+    found = asyncio.run(retrieval.retrieve(
+        "PM Kisan scheme eligibility", transport=httpx.MockTransport(handler)
+    ))
+
+    assert len(found) == 1
+    assert found[0]["is_official"] is True
+    assert found[0]["official_url"] == "https://pmkisan.gov.in/"
+    assert found[0]["page_accessed"] is True
+
+
+def test_google_redirect_url_is_unwrapped_and_domain_checked():
+    url = "https://www.google.com/url?q=https%3A%2F%2Fpmkisan.gov.in%2F"
+    assert retrieval._normalise_url(url) == "https://pmkisan.gov.in/"

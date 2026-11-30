@@ -114,6 +114,16 @@ sequenceDiagram
 
 ---
 
+## 🏁 Techfest Campus to Cloud Hackathon
+
+Hackathon documentation and demo preparation:
+- [Idea Brief](docs/hackathon/IDEA_BRIEF.md)
+- [Build Summary](docs/hackathon/BUILD_SUMMARY.md)
+- [AWS Deployment Runbook](docs/hackathon/AWS_DEPLOYMENT.md)
+- [3-minute Demo Script](docs/hackathon/DEMO_SCRIPT.md)
+
+**AWS deployment status:** The currently verified public prototype links below are Vercel + Render. They are not an AWS deployment. The AWS runbook describes the deployment target; add an AWS-hosted URL here only after the deployment has been completed and smoke-tested. Do not submit a non-AWS URL as an AWS build.
+
 ## 🚀 Live deployment
 
 | Layer | Platform | URL |

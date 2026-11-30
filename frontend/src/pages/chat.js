@@ -166,7 +166,7 @@ export async function render({restore = true} = {}) {
     thread.scrollTop=thread.scrollHeight
     setBusy(form,input,true)
     try {
-      const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},auth:true,body:JSON.stringify({messages:conversation.slice(-10),session_id:chatSessionId,document_context:documentContext})})
+      const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-10),session_id:chatSessionId,document_context:documentContext})})
       pending.remove()
       if(result.session_id)chatSessionId=result.session_id
       renderAssistant(thread,result.reply,result.sources||[])

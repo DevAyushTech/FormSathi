@@ -18,7 +18,7 @@ export function initNavbar() {
     <header>
       <div class="wrap bar">
         <a class="brand" href="/" aria-label="FormSathi — Home">
-          <span class="brand-name">FormSathi</span>
+          <span class="formsathi-logo" role="img" aria-label="FormSathi logo"></span><span class="brand-name">FormSathi</span>
           <span class="brand-sub">Government Schemes Assistant</span>
         </a>
         <nav id="topnav" aria-label="Main navigation">

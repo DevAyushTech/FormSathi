@@ -51,7 +51,7 @@ The architecture below reflects the current codebase and deployment topology. Th
 ```mermaid
 flowchart TD
     Citizen["👤 Citizen / User"] --> Web["FormSathi Web App"]
-    Web -->|HTTPS| Netlify["Netlify · Primary Frontend Hosting"]
+    Web -->|HTTPS| Netlify["Vercel · Frontend Hosting"]
     Vercel --> UI["Responsive UI · Multi-page Vite App"]
     UI --> Router["Client-side Router"]
     Router --> Pages["Home · Benefits · About · Safety · Chat"]
@@ -118,8 +118,7 @@ sequenceDiagram
 
 | Layer | Platform | URL |
 |---|---|---|
-| Web application (primary) | **Netlify** | [form-saathi.netlify.app](https://form-saathi.netlify.app/) |
-| Backup web application | **Vercel** | [form-sathi-eta.vercel.app](https://form-sathi-eta.vercel.app/) |
+| Web application | **Vercel** | [form-sathi-khaki.vercel.app](https://form-sathi-khaki.vercel.app/) |
 | Backend API | **Render** | [formsathi-api.onrender.com](https://formsathi-api.onrender.com/) |
 | API health | FastAPI | [Health endpoint](https://formsathi-api.onrender.com/api/v1/health) |
 | Conversational endpoint | POST `/api/v1/chat` | Citizen-safe AI chat |
@@ -241,7 +240,7 @@ Use the local URL printed by Vite.
 
 ## 🔌 Integration configuration
 
-The frontend uses the public Supabase anon/publishable key for sign-in; the backend uses the same public key to validate sessions and access user-scoped rows. Do not place a service-role key in either application. Apply every SQL migration under `supabase/migrations/` before enabling authenticated document workflows. Configure the frontend Vite variables and backend Supabase variables in the respective hosting environments.
+The currently deployed chat prototype is anonymous: it does not show a login flow. Chat history and analyzed-document context are stored in browser `localStorage`, so they persist across refreshes in the same browser but do not sync across devices or browsers. The frontend sends API requests through a same-origin Vercel rewrite to the Render API, avoiding a browser-to-Render CORS dependency. The repository still contains Supabase schema/auth migrations from an earlier authenticated architecture; those migrations are not evidence that the live anonymous prototype currently uses Supabase Auth or durable Supabase document storage. The Render service is managed from a separate deployment repository, so its environment variables and deployment source must be checked in that Render project.
 
 ## 🧪 Quality checks
 
@@ -266,10 +265,10 @@ FormSathi is a prototype and **not an official government service**.
 - Document analysis is opt-in; uploading does not automatically call an AI provider.
 - Use an AI provider appropriate for the sensitivity of the document.
 - Extracted evidence improves traceability but is not a guarantee of semantic correctness.
-- Original uploads and extracted payloads are stored in a private Supabase Storage bucket and RLS-protected tables.
-- Authenticated users can save chat sessions and document analysis records in Supabase.
-- The Supabase SQL migrations must be applied to the deployed project and Vercel's public Supabase environment variables must be configured before authenticated workflows work.
-- The backend uses temporary local files only as a processing cache; durable data is stored in Supabase.
+- The current anonymous backend endpoints store uploaded files and extracted JSON records in the Render instance's local filesystem. That storage is not durable across instance replacement/redeploy and is not user-isolated by login ownership.
+- Browser chat history and document context are saved in `localStorage`; clearing browser data removes them, and they are not available on another device.
+- Do not upload sensitive personal documents to the public prototype until private per-user authorization and durable storage are enabled.
+- Supabase migrations remain in the repository for a possible authenticated architecture, but the current anonymous chat/document endpoints do not demonstrate that this storage path is active.
 - Encryption-at-rest is provided by the hosting/storage providers. Background jobs, retries across restarts, and full recovery are not implemented yet.
 - Verify eligibility, deadlines, benefit amounts, and application decisions with the official department.
 
@@ -303,6 +302,6 @@ If you are exploring the project, start with the live app, inspect the API docs,
 
 **Making public benefits easier to understand—one document at a time. 🇮🇳**
 
-[Live App (Netlify)](https://form-saathi.netlify.app/) · [Backup (Vercel)](https://form-sathi-eta.vercel.app/) · [API](https://formsathi-api.onrender.com/) · [API Docs](https://formsathi-api.onrender.com/docs)
+[Live App (Vercel)](https://form-sathi-khaki.vercel.app/) · [API](https://formsathi-api.onrender.com/) · [API Docs](https://formsathi-api.onrender.com/docs)
 
 </div>

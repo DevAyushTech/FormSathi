@@ -321,6 +321,42 @@ def test_compatible_provider_applies_phase_timeouts_and_output_cap(setup):
     assert captured["body"]["response_format"] == {"type": "json_object"}
 
 
+def test_evidence_whitespace_and_unicode_normalization_is_accepted(setup):
+    client, url, _, replies, key = setup
+    payload = output(key)
+    fact = payload["identification"]["scheme_name"][0]
+    fact["evidence"]["text"] = "Ｓｔｕｄｙ　Ｇｒａｎｔ．\n"
+    replies.append(json.dumps(payload))
+    response = client.post(url + "/analyze")
+    assert response.status_code == 200
+    assert response.json()["status"] == "completed"
+    evidence = response.json()["result"]["identification"]["scheme_name"][0]["evidence"]
+    assert evidence["verification_required"] is True
+
+
+def test_evidence_punctuation_difference_is_accepted_for_manual_review(setup):
+    client, url, _, replies, key = setup
+    payload = output(key)
+    fact = payload["identification"]["scheme_name"][0]
+    fact["evidence"]["text"] = "Study Grant!"
+    replies.append(json.dumps(payload))
+    response = client.post(url + "/analyze")
+    assert response.status_code == 200
+    evidence = response.json()["result"]["identification"]["scheme_name"][0]["evidence"]
+    assert evidence["verification_required"] is True
+
+
+def test_missing_application_section_defaults_to_empty(setup):
+    client, url, _, replies, key = setup
+    payload = output(key)
+    payload.pop("application")
+    replies.append(json.dumps(payload))
+    response = client.post(url + "/analyze")
+    assert response.status_code == 200
+    assert response.json()["status"] == "completed"
+    assert response.json()["result"]["application"]["method"] is None
+
+
 def test_merge_deduplicates_same_fact_and_same_citation(setup):
     from app.services.analysis import parse_output
     from app.services.analysis_merge import merge_facts
@@ -462,8 +498,6 @@ def test_oversized_page_segments_are_lossless_and_bounded():
         ("page", "invalid_page"),
         ("misattributed", "wrong_page"),
         ("quote", "excerpt_not_found"),
-        ("spaces", "whitespace_difference"),
-        ("punctuation", "possible_punctuation_difference"),
         ("value", "unsupported_fact"),
         ("error", "ai_provider_error"),
         ("timeout", "ai_timeout"),
@@ -489,10 +523,6 @@ def test_safe_failure_diagnostics(setup, case, reason, monkeypatch):
         ev["page_number"] = 2
     if case == "quote":
         ev["text"] = marker
-    if case == "spaces":
-        ev["text"] = "Study  Grant."
-    if case == "punctuation":
-        ev["text"] = "Study Grant!"
     if case == "value":
         fact["value"] = marker
     content = json.dumps(packet)

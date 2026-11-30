@@ -1,5 +1,5 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'https://formsathi-api.onrender.com').replace(/\/$/, '')
-import { getSession, signIn, signUp, signOut, authHeaders } from '../auth.js'
+import { getSession, signIn, signUp, signOut, authHeaders, refreshSession } from '../auth.js'
 
 const conversation = []
 let chatSessionId = null
@@ -108,13 +108,74 @@ export async function render({restore = true} = {}) {
   const authBox = document.getElementById('auth-inline')
   const showAuth = () => {
     const session=getSession()
-    if(session?.user){authBox.textContent='Signed in · '+(session.user.email||'Account');const out=document.createElement('button');out.textContent='Sign out';out.onclick=async()=>{await signOut();showAuth()};authBox.append(' ',out);return}
+    if(session?.access_token){authBox.textContent='Signed in · '+(session.user.email||'Account');const out=document.createElement('button');out.textContent='Sign out';out.onclick=async()=>{await signOut();conversation.length=0;chatSessionId=null;documentContext='';localStorage.removeItem(STORAGE_KEY);showAuth();loadHistory()};authBox.append(' ',out);return}
     authBox.innerHTML='Documents require sign-in. <button id=\"auth-open\">Sign in / Create account</button>'
-    authBox.querySelector('#auth-open').onclick=()=>{authBox.innerHTML='<form id=\"auth-form\"><input name=\"email\" type=\"email\" required placeholder=\"Email\"><input name=\"password\" type=\"password\" required minlength=\"6\" placeholder=\"Password\"><input name=\"name\" placeholder=\"Name (for signup)\"><button type=\"submit\">Sign in</button><button type=\"button\" id=\"signup\">Create account</button><button type=\"button\" id=\"auth-cancel\">Cancel</button><span id=\"auth-error\"></span></form>';const form=authBox.querySelector('#auth-form');form.onsubmit=async ev=>{ev.preventDefault();try{await signIn(form.email.value,form.password.value);showAuth()}catch(err){authBox.querySelector('#auth-error').textContent=err.message}};authBox.querySelector('#signup').onclick=async()=>{try{const d=await signUp(form.email.value,form.password.value,form.name.value);if(!d.access_token)authBox.querySelector('#auth-error').textContent='Check your email to confirm your account, then sign in.';else showAuth()}catch(err){authBox.querySelector('#auth-error').textContent=err.message}};authBox.querySelector('#auth-cancel').onclick=showAuth}
+    authBox.querySelector('#auth-open').onclick=()=>{authBox.innerHTML='<form id=\"auth-form\"><input name=\"email\" type=\"email\" required placeholder=\"Email\"><input name=\"password\" type=\"password\" required minlength=\"6\" placeholder=\"Password\"><input name=\"name\" placeholder=\"Name (for signup)\"><button type=\"submit\">Sign in</button><button type=\"button\" id=\"signup\">Create account</button><button type=\"button\" id=\"auth-cancel\">Cancel</button><span id=\"auth-error\"></span></form>';const form=authBox.querySelector('#auth-form');form.onsubmit=async ev=>{ev.preventDefault();try{await signIn(form.email.value,form.password.value);showAuth();loadHistory()}catch(err){authBox.querySelector('#auth-error').textContent=err.message}};authBox.querySelector('#signup').onclick=async()=>{try{const d=await signUp(form.email.value,form.password.value,form.name.value);if(!d.access_token)authBox.querySelector('#auth-error').textContent='Check your email to confirm your account, then sign in.';else {showAuth();loadHistory()}}catch(err){authBox.querySelector('#auth-error').textContent=err.message}};authBox.querySelector('#auth-cancel').onclick=showAuth}
   }
   showAuth()
   const historyBox=document.getElementById('chat-history')
-  const loadHistory=async()=>{try{const data=await api('/api/v1/chat/sessions',{auth:true});historyBox.innerHTML='';const sessions=data.sessions||[];if(!sessions.length){historyBox.innerHTML='<div class="history-empty">No saved chats yet.</div>';return}sessions.forEach(s=>{const row=document.createElement('div');row.className='history-row';const b=document.createElement('button');b.className='sidebar-item history-chat';b.title=s.title||'Saved conversation';b.textContent=s.title||'Saved conversation';b.onclick=async()=>{try{const d=await api('/api/v1/chat/sessions/'+s.id,{auth:true});const msgs=d.messages||[];conversation.splice(0,conversation.length,...msgs.filter(m=>!m.content?.startsWith('[FORMSATHI_DOCUMENT_CONTEXT]')).map(m=>({role:m.role,content:m.content})));chatSessionId=s.id;documentContext=d.document_context||msgs.filter(m=>m.content?.startsWith('[FORMSATHI_DOCUMENT_CONTEXT]')).map(m=>m.content.replace('[FORMSATHI_DOCUMENT_CONTEXT]','')).join('\n\n');persistChat();render({restore:false});}catch(err){historyBox.textContent='Could not load conversation: '+err.message}};const del=document.createElement('button');del.className='history-delete';del.title='Delete conversation';del.textContent='×';del.onclick=async ev=>{ev.stopPropagation();if(!confirm('Delete this conversation permanently?'))return;row.remove();try{await api('/api/v1/chat/sessions/'+s.id,{method:'DELETE',auth:true});if(chatSessionId===s.id){conversation.length=0;chatSessionId=null;documentContext='';localStorage.removeItem(STORAGE_KEY);render({restore:false})}}catch(err){historyBox.prepend(row);alert('Could not delete chat: '+err.message)}};row.append(b,del);historyBox.append(row)})}catch(e){historyBox.innerHTML='<div class="history-empty">Could not load chats: '+String(e.message||e).replace(/[<>]/g,'')+'</div>'}}
+  let historyRequest=0
+  const loadHistory=async()=>{
+    const requestId=++historyRequest
+    historyBox.innerHTML='<div class="history-loading">Loading chats…</div>'
+    let session
+    try { session=await refreshSession() }
+    catch(error) {
+      historyBox.innerHTML=''
+      const message=document.createElement('div');message.className='history-empty'
+      message.textContent='Your sign-in session expired. Please sign in again to load saved chats.'
+      historyBox.append(message);return
+    }
+    if(!session?.access_token) {
+      historyBox.innerHTML='<div class="history-empty">Sign in to load saved chats.</div>'
+      return
+    }
+    try {
+      const data=await api('/api/v1/chat/sessions',{auth:true})
+      if(requestId!==historyRequest)return
+      historyBox.innerHTML=''
+      const sessions=Array.isArray(data.sessions)?data.sessions:[]
+      if(!sessions.length){historyBox.innerHTML='<div class="history-empty">No saved chats yet.</div>';return}
+      sessions.forEach(s=>{
+        const row=document.createElement('div');row.className='history-row'
+        const b=document.createElement('button');b.className='sidebar-item history-chat';b.title=s.title||'Saved conversation';b.textContent=s.title||'Saved conversation'
+        b.onclick=async()=>{
+          b.disabled=true
+          try {
+            const d=await api('/api/v1/chat/sessions/'+encodeURIComponent(s.id),{auth:true})
+            const msgs=Array.isArray(d.messages)?d.messages:[]
+            conversation.splice(0,conversation.length,...msgs.filter(m=>!m.content?.startsWith('[FORMSATHI_DOCUMENT_CONTEXT]')).map(m=>({role:m.role,content:m.content})))
+            chatSessionId=s.id
+            documentContext=d.document_context||msgs.filter(m=>m.content?.startsWith('[FORMSATHI_DOCUMENT_CONTEXT]')).map(m=>m.content.replace('[FORMSATHI_DOCUMENT_CONTEXT]','')).join('\\n\\n')
+            persistChat();render({restore:false})
+          } catch(err) {
+            const message=document.createElement('div');message.className='history-empty';message.textContent='Could not load conversation: '+(err.message||'Unknown error')
+            historyBox.prepend(message)
+          } finally { b.disabled=false }
+        }
+        const del=document.createElement('button');del.className='history-delete';del.title='Delete conversation';del.textContent='×'
+        del.onclick=async ev=>{
+          ev.stopPropagation()
+          if(!confirm('Delete this conversation permanently?'))return
+          row.remove()
+          try {
+            await api('/api/v1/chat/sessions/'+encodeURIComponent(s.id),{method:'DELETE',auth:true})
+            if(chatSessionId===s.id){conversation.length=0;chatSessionId=null;documentContext='';localStorage.removeItem(STORAGE_KEY);render({restore:false})}
+          } catch(err) {
+            historyBox.prepend(row)
+            const message=document.createElement('div');message.className='history-empty';message.textContent='Could not delete chat: '+(err.message||'Unknown error');historyBox.prepend(message)
+          }
+        }
+        row.append(b,del);historyBox.append(row)
+      })
+    } catch(error) {
+      if(requestId!==historyRequest)return
+      historyBox.innerHTML=''
+      const message=document.createElement('div');message.className='history-empty'
+      message.textContent='Could not load chats: '+(error.message||'Unknown error')
+      historyBox.append(message)
+    }
+  }
   loadHistory()
   if(conversation.length){document.getElementById('chat-welcome')?.remove();conversation.forEach(m=>m.role==='user'?renderUser(thread,m.content):renderAssistant(thread,m.content));thread.scrollTop=thread.scrollHeight}
 

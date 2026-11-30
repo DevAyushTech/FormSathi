@@ -340,7 +340,7 @@ export async function render({restore = true} = {}) {
     try{
       const uploaded=await api('/api/v1/documents/upload',{method:'POST',body:fd})
       notice.textContent='Extracted '+uploaded.page_count+' page(s). Running AI analysis…'
-      let analysis=await api(`/api/v1/documents/${uploaded.document_id}/analyze`,{method:'POST'})
+      let analysis=await api(`/api/v1/documents/${uploaded.document_id}/analyze?background=true`,{method:'POST'})
       // Analysis now runs server-side after the HTTP response. Poll its persisted
       // status so large documents/provider delays cannot trigger a proxy 502.
       const startedAt=Date.now()

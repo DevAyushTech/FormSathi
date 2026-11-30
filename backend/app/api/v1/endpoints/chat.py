@@ -170,7 +170,9 @@ async def chat(payload: ChatRequest, request: Request):
     # Older deployed APIs only understand document_context. The frontend mirrors
     # bundled knowledge there until the new backend is redeployed; strip the mirror
     # here so the new backend can keep source contexts separate.
-    if payload.knowledge_context and document_context.startswith(payload.knowledge_context + "\n\n"):
+    if payload.knowledge_context and document_context == payload.knowledge_context:
+        document_context = ""
+    elif payload.knowledge_context and document_context.startswith(payload.knowledge_context + "\n\n"):
         document_context = document_context[len(payload.knowledge_context) + 2:]
     if document_context.strip():
         messages.append({

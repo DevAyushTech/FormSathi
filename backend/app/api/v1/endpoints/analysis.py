@@ -3,6 +3,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from fastapi.responses import JSONResponse
 
 from app.schemas.analysis import AnalysisRecord
 from app.services.ai_provider import CompatibleAI
@@ -31,12 +32,15 @@ def run_analysis(service: AnalysisService, document_id: UUID) -> None:
         return
 
 
-@router.post("/{document_id}/analyze", status_code=202)
+@router.post("/{document_id}/analyze")
 def analyze(
     document_id: UUID,
     background_tasks: BackgroundTasks,
     service: Service,
-    background: bool = Query(default=False, description="Return immediately and run analysis in the background."),
+    background: bool = Query(
+        default=False,
+        description="Return immediately and run analysis in the background.",
+    ),
 ) -> AnalysisRecord:
     if not background:
         return service.analyze(document_id)
@@ -61,7 +65,7 @@ def analyze(
     )
     service.results.put(record)
     background_tasks.add_task(run_analysis, service, document_id)
-    return record
+    return JSONResponse(status_code=202, content=record.model_dump(mode="json"))
 
 
 @router.get("/{document_id}/analysis")

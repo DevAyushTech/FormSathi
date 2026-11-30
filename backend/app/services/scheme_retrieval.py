@@ -48,6 +48,10 @@ def sanitize_search_query(text: str) -> str:
         " ", value, flags=re.I,
     )
     value = re.sub(
+        r"\b(?:i am|i'm)\s+(?:a\s+)?(?:woman|man|female|male|girl|boy)\b",
+        " ", value, flags=re.I,
+    )
+    value = re.sub(
         r"\b(?:my|our|family)\s+(?:annual\s+)?income(?:\s+is|\s+of|:)?\s*(?:₹|rs\.?|inr)?\s*[\d,]+(?:\.\d+)?(?:\s*(?:lakh|lac|lakhs|l|per annum|annually))?",
         " ", value, flags=re.I,
     )

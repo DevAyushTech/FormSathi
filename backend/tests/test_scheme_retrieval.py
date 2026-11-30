@@ -1,3 +1,5 @@
+import asyncio
+
 import httpx
 import pytest
 
@@ -21,8 +23,7 @@ def result_html(url="https://scholarship.gov.in/schemes/example"):
     """
 
 
-@pytest.mark.asyncio
-async def test_retrieve_fetches_official_page_and_returns_citation_metadata():
+def test_retrieve_fetches_official_page_and_returns_citation_metadata():
     calls = []
 
     def handler(request):
@@ -35,9 +36,9 @@ async def test_retrieve_fetches_official_page_and_returns_citation_metadata():
             headers={"content-type": "text/html"},
         )
 
-    found = await retrieval.retrieve(
+    found = asyncio.run(retrieval.retrieve(
         "SVMCM scholarship eligibility deadline", transport=httpx.MockTransport(handler)
-    )
+    ))
 
     assert len(found) == 1
     assert found[0]["is_official"] is True
@@ -48,8 +49,7 @@ async def test_retrieve_fetches_official_page_and_returns_citation_metadata():
     assert len(calls) == 2
 
 
-@pytest.mark.asyncio
-async def test_retrieval_cache_prevents_duplicate_network_calls():
+def test_retrieval_cache_prevents_duplicate_network_calls():
     calls = 0
 
     def handler(request):
@@ -60,21 +60,19 @@ async def test_retrieval_cache_prevents_duplicate_network_calls():
         return httpx.Response(200, text="<p>Official information.</p>", headers={"content-type": "text/html"})
 
     transport = httpx.MockTransport(handler)
-    first = await retrieval.retrieve("Kanyashree scheme", transport=transport)
-    second = await retrieval.retrieve("Kanyashree scheme", transport=transport)
+    first = asyncio.run(retrieval.retrieve("Kanyashree scheme", transport=transport))
+    second = asyncio.run(retrieval.retrieve("Kanyashree scheme", transport=transport))
 
     assert first == second
     assert calls == 2
 
 
-@pytest.mark.asyncio
-async def test_non_scheme_chat_does_not_trigger_search():
-    found = await retrieval.retrieve("Hello, how are you?")
+def test_non_scheme_chat_does_not_trigger_search():
+    found = asyncio.run(retrieval.retrieve("Hello, how are you?"))
     assert found == []
 
 
-@pytest.mark.asyncio
-async def test_rejects_commercial_results_and_uses_institutional_fallback():
+def test_rejects_commercial_results_and_uses_institutional_fallback():
     searches = []
 
     def handler(request):
@@ -93,9 +91,9 @@ async def test_rejects_commercial_results_and_uses_institutional_fallback():
             )
         return httpx.Response(200, text="<p>Institutional scholarship information.</p>", headers={"content-type": "text/html"})
 
-    found = await retrieval.retrieve(
+    found = asyncio.run(retrieval.retrieve(
         "engineering scholarship eligibility", transport=httpx.MockTransport(handler)
-    )
+    ))
 
     assert len(searches) == 2
     assert len(found) == 1

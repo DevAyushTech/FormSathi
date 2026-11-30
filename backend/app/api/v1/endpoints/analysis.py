@@ -2,7 +2,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 
 from app.schemas.analysis import AnalysisRecord
 from app.services.ai_provider import CompatibleAI
@@ -36,7 +36,11 @@ def analyze(
     document_id: UUID,
     background_tasks: BackgroundTasks,
     service: Service,
+    background: bool = Query(default=False, description="Return immediately and run analysis in the background."),
 ) -> AnalysisRecord:
+    if not background:
+        return service.analyze(document_id)
+
     document = service.documents.get(document_id)
     try:
         existing = service.results.get(document_id)

@@ -1,10 +1,9 @@
 """Citizen-safe conversational assistance with official-source discovery."""
 from collections import defaultdict, deque
-from datetime import UTC, datetime
 from threading import Lock
 from time import monotonic
 from typing import Literal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request

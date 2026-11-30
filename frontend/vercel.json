@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/:path*",
+      "destination": "https://formsathi-api.onrender.com/api/:path*"
+    },
+    {
       "source": "/how-it-works",
       "destination": "/how-it-works.html"
     },

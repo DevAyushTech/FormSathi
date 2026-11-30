@@ -165,18 +165,6 @@ def test_analysis_lifecycle(setup):
     assert not s.results.files.exists(key)
 
 
-@pytest.mark.parametrize(
-    ("reply", "status", "code"),
-    [
-        ("not json", 502, "ai_invalid_output"),
-        ('{"invented":true}', 502, "ai_invalid_output"),
-        (httpx.ReadTimeout("private"), 504, "ai_timeout"),
-        (429, 429, "ai_rate_limit"),
-        (500, 502, "ai_provider_error"),
-        (401, 502, "ai_provider_error"),
-    ],
-)
-
 def test_background_analysis_returns_processing_and_persists_result(setup):
     client, url, service, _, key = setup
     response = client.post(url + "/analyze?background=true")
@@ -192,6 +180,17 @@ def test_background_analysis_returns_processing_and_persists_result(setup):
     assert persisted["result"]["identification"]["scheme_name"][0]["value"] == "Study Grant"
 
 
+@pytest.mark.parametrize(
+    ("reply", "status", "code"),
+    [
+        ("not json", 502, "ai_invalid_output"),
+        ('{"invented":true}', 502, "ai_invalid_output"),
+        (httpx.ReadTimeout("private"), 504, "ai_timeout"),
+        (429, 429, "ai_rate_limit"),
+        (500, 502, "ai_provider_error"),
+        (401, 502, "ai_provider_error"),
+    ],
+)
 def test_provider_failures(setup, reply, status, code):
     client, url, _, replies, _ = setup
     replies.append(reply)
@@ -625,7 +624,7 @@ def test_background_analysis_failure_is_persisted_safely(setup):
     persisted = client.get(url + "/analysis")
     assert persisted.status_code == 200
     assert persisted.json()["status"] == "failed"
-    assert persisted.json()["error"] == "Analysis could not be completed."
+    assert persisted.json()["error"] == "AI provider request failed."
     assert "private provider diagnostic" not in persisted.text
 
 

@@ -35,8 +35,9 @@ function renderAssistant(thread, text, sources = []) {
   const wrap = document.createElement('div')
   wrap.className = 'chat-unavailable-message'
   const mark = document.createElement('div')
-  mark.className = 'assistant-mark'
-  mark.textContent = 'F'
+  mark.className = 'assistant-mark formsathi-logo'
+  mark.setAttribute('role','img')
+  mark.setAttribute('aria-label','FormSathi logo')
   const content = document.createElement('div')
   const title = document.createElement('strong')
   title.textContent = 'FormSathi'
@@ -76,7 +77,7 @@ export async function render({restore = true} = {}) {
   main.innerHTML = `
     <div class="chatgpt-shell">
       <aside class="chat-sidebar">
-        <a class="chat-brand" href="/" aria-label="FormSathi home"><span class="brand-mark">F</span><span>FormSathi</span></a>
+        <a class="chat-brand" href="/" aria-label="FormSathi home"><span class="formsathi-logo" aria-hidden="true"></span><span>FormSathi</span></a>
         <button class="new-chat-btn" id="new-chat"><span>＋</span> New chat</button>
         <div class="sidebar-item history-heading">◷ <span>Recent chats</span></div>
         <div id="chat-history" class="chat-history-list"><div class="history-loading">Loading chats…</div></div>
@@ -91,7 +92,7 @@ export async function render({restore = true} = {}) {
         <header class="chat-top"><div class="chat-top-title">FormSathi <span>▾</span></div><a href="/" class="chat-top-link">Back to website</a></header>
         <div class="chat-thread" id="chat-thread">
           <div class="chat-welcome" id="chat-welcome">
-            <div class="welcome-symbol">F</div>
+            <div class="welcome-symbol formsathi-logo" role="img" aria-label="FormSathi logo"></div>
             <h1>What can I help you<br>understand today?</h1>
             <p>Ask about government schemes, eligibility, documents, or application steps.</p>
             <div class="prompt-grid">
@@ -103,7 +104,6 @@ export async function render({restore = true} = {}) {
           </div>
         </div>
         <div class="chat-composer-wrap">
-          <div id="auth-inline" class="file-selected"></div>
           <div class="chat-connection-note"><span class="note-dot"></span> AI-powered assistance · verify important information with official sources</div>
           <form class="chat-composer" id="chat-form">
             <label class="composer-attach" for="chat-file" title="Attach a document" aria-label="Attach a document">＋</label>
@@ -121,9 +121,6 @@ export async function render({restore = true} = {}) {
   const input = document.getElementById('chat-input')
   const form = document.getElementById('chat-form')
   const composer = document.querySelector('.chat-composer-wrap')
-  const authBox = document.getElementById('auth-inline')
-  authBox.textContent='No account required · Your recent chats and analyzed document context are saved in this browser.'
-  authBox.classList.add('anonymous-mode')
   const historyBox=document.getElementById('chat-history')
   const renderHistory=()=>{
     historyBox.innerHTML=''

@@ -16,6 +16,7 @@ from threading import Lock
 from urllib.parse import parse_qs, unquote, urljoin, urlparse
 
 import httpx
+import pymupdf
 
 SEARCH_URL = "https://html.duckduckgo.com/html/"
 SEARCH_TIMEOUT = 8.0
@@ -232,10 +233,22 @@ async def retrieve(query: str, *, transport: httpx.AsyncBaseTransport | None = N
             for candidate in candidates[:MAX_FETCHED_SOURCES]:
                 page_response = await _get(client, candidate["url"], PAGE_TIMEOUT)
                 page_text = ""
-                if page_response is not None and "html" in page_response.headers.get("content-type", "").lower():
-                    page_parser = _TextParser()
-                    page_parser.feed(page_response.text[:500_000])
-                    page_text = page_parser.text()
+                if page_response is not None:
+                    content_type = page_response.headers.get("content-type", "").lower()
+                    if "pdf" in content_type or candidate["url"].lower().endswith(".pdf"):
+                        if len(page_response.content) <= 5_000_000:
+                            try:
+                                with pymupdf.open(stream=page_response.content, filetype="pdf") as pdf:
+                                    page_text = "\\n".join(
+                                        f"[Page {number}] {pdf[number - 1].get_text()}"
+                                        for number in range(1, min(len(pdf), 6) + 1)
+                                    )[:MAX_PAGE_CHARS]
+                            except (pymupdf.FileDataError, ValueError, RuntimeError):
+                                page_text = ""
+                    elif "html" in content_type:
+                        page_parser = _TextParser()
+                        page_parser.feed(page_response.text[:500_000])
+                        page_text = page_parser.text()
                 excerpt = page_text or candidate["snippet"]
                 if not excerpt:
                     continue

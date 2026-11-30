@@ -1460,3 +1460,26 @@ img { content-visibility: auto; }
 
 /* Multilingual voice mode */
 .voice-language{max-width:94px;border:1px solid #e7ddd4;border-radius:16px;background:#fffaf6;color:#5d4432;font-size:11px;padding:6px 4px;outline:none}.voice-language:focus{border-color:#b58a65}.composer-voice.voice-active{background:#f6dfd7;color:#a43d20;animation:voicePulse 1.2s infinite}
+
+
+/* Anonymous prototype and accessible voice session states */
+.anonymous-mode {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--brown-mid);
+  padding: 8px 12px;
+}
+.voice-status {
+  display: inline-block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--brown-mid);
+  font-size: 11px;
+  align-self: center;
+}
+#voice-btn:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 640px) {
+  .voice-status { max-width: 92px; font-size: 10px; }
+}

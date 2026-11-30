@@ -46,6 +46,17 @@ def retry_delay(attempt: int, rate_limited: bool = False) -> float:
     return round(delay, 3)
 
 
+def _normalize_evidence(text: str, *, punctuation: bool = False) -> str:
+    """Normalize harmless Unicode, whitespace, and optionally punctuation differences."""
+    value = unicodedata.normalize("NFKC", " ".join(text.split())).casefold()
+    if punctuation:
+        value = "".join(
+            char for char in value
+            if not unicodedata.category(char).startswith("P")
+        )
+    return value
+
+
 def verify(
     node: object,
     key: UUID,
@@ -61,41 +72,72 @@ def verify(
         if ev.page_number not in pages:
             raise InvalidOutput("invalid_page", path)
         page = pages[ev.page_number]
-        if ev.page_number not in chunk or ev.text not in chunk[ev.page_number]:
+        chunk_text = chunk.get(ev.page_number, "")
+        exact_chunk_match = ev.page_number in chunk and ev.text in chunk_text
+        normalized_quote = _normalize_evidence(ev.text)
+        normalized_chunk = _normalize_evidence(chunk_text)
+        normalized_chunk_match = bool(
+            ev.page_number in chunk
+            and normalized_quote
+            and normalized_quote in normalized_chunk
+        )
+        punctuation_quote = _normalize_evidence(ev.text, punctuation=True)
+        punctuation_chunk = _normalize_evidence(chunk_text, punctuation=True)
+        punctuation_chunk_match = bool(
+            ev.page_number in chunk
+            and punctuation_quote
+            and punctuation_quote in punctuation_chunk
+        )
+        if not (
+            exact_chunk_match
+            or normalized_chunk_match
+            or punctuation_chunk_match
+        ):
             if ev.text in page.extracted_text:
                 reason = "outside_submitted_chunk"
-            elif any(ev.text in p.extracted_text for p in pages.values()):
+            elif any(ev.text in item.extracted_text for item in pages.values()):
                 reason = "wrong_page"
             else:
-                segment = " ".join(chunk.get(ev.page_number, "").split())
-                quote = " ".join(ev.text.split())
-
-                def no_punctuation(text: str) -> str:
-                    return "".join(
-                        c for c in text if not unicodedata.category(c).startswith("P")
-                    )
-
-                stripped = no_punctuation(quote)
                 reason = (
                     "whitespace_difference"
-                    if quote in segment
+                    if normalized_quote and normalized_quote in normalized_chunk
                     else (
                         "possible_punctuation_difference"
-                        if stripped and stripped in no_punctuation(segment)
+                        if punctuation_quote and punctuation_quote in punctuation_chunk
                         else "excerpt_not_found"
                     )
                 )
             raise InvalidOutput(reason, path)
-        if ev.text not in page.extracted_text:
+
+        exact_page_match = ev.text in page.extracted_text
+        normalized_page = _normalize_evidence(page.extracted_text)
+        punctuation_page = _normalize_evidence(
+            page.extracted_text, punctuation=True
+        )
+        normalized_page_match = bool(
+            normalized_quote and normalized_quote in normalized_page
+        )
+        punctuation_page_match = bool(
+            punctuation_quote and punctuation_quote in punctuation_page
+        )
+        if not (
+            exact_page_match
+            or normalized_page_match
+            or punctuation_page_match
+        ):
             raise InvalidOutput("excerpt_not_found", path)
-        if node.value not in ev.text:
+
+        normalized_value = _normalize_evidence(node.value)
+        if not normalized_value or normalized_value not in normalized_quote:
             raise InvalidOutput("unsupported_fact", path)
         if ev.additional_evidence:
             raise InvalidOutput("unexpected_extra_citations", path)
         if eligibility and node.status == "inferred":
             raise InvalidOutput("inferred_eligibility", path)
         if (
-            node.status != "explicit"
+            not exact_chunk_match
+            or not exact_page_match
+            or node.status != "explicit"
             or page.extraction_method == "ocr"
             or page.warnings
             or ev.confidence < 0.8

@@ -330,12 +330,9 @@ export async function render({restore = true} = {}) {
       const source=await api(`/api/v1/documents/${uploaded.document_id}/content`)
       const extracted=(source.pages||[]).map(page=>`[Page ${page.page_number}]\n${page.extracted_text||''}`).join('\n\n')
       const findings=JSON.stringify(analysis.result,null,2)
-      documentContext=[
-        documentContext,
-        `DOCUMENT: ${file.name}\nDocument ID: ${uploaded.document_id}\nAnalysis status: ${analysis.status}\n\nEXTRACTED DOCUMENT TEXT:\n${extracted}\n\nSTRUCTURED AI ANALYSIS:\n${findings}`
-      ].filter(Boolean).join('\n\n---\n\n').slice(-15000)
+      documentContext=`DOCUMENT: ${file.name}\nDocument ID: ${uploaded.document_id}\nAnalysis status: ${analysis.status}\n\nFULL EXTRACTED DOCUMENT TEXT:\n${extracted}\n\nSTRUCTURED AI ANALYSIS (first 4,500 characters):\n${findings.slice(0,4500)}`.slice(0,15900)
       const uploadUser=`I uploaded ${file.name}. Please use its extracted text and analysis for my follow-up questions.`
-      const uploadAssistant=`**Document analyzed successfully**\n\nFile: ${file.name}\nPages extracted: ${uploaded.page_count}\nAnalysis status: ${analysis.status}\n\n**Key findings**\n${findings}\n\nYou can now ask questions about any part of this document. The analyzed content is attached to this chat.`
+      const uploadAssistant=`**Document analyzed successfully**\n\nFile: ${file.name}\nPages extracted: ${uploaded.page_count}\nAnalysis status: ${analysis.status}\n\n**Key findings**\n${findings.slice(0,3500)}\n\nThe complete extracted text and structured analysis are attached to this chat context. You can now ask questions about any part of this document. The analyzed content is attached to this chat.`
       conversation.push({role:'user',content:uploadUser},{role:'assistant',content:uploadAssistant})
       persistChat();renderUser(thread,uploadUser);renderAssistant(thread,uploadAssistant);renderHistory()
       notice.textContent=`Analysis complete · ${file.name} · ${uploaded.page_count} pages · ${analysis.status}`

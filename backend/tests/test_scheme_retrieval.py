@@ -151,11 +151,11 @@ def test_government_redirect_to_untrusted_domain_is_blocked():
         calls.append(str(request.url))
         return httpx.Response(302, headers={"location": "https://commercial.example/collect"})
 
-    result = asyncio.run(retrieval._get(
-        httpx.AsyncClient(transport=httpx.MockTransport(handler)),
-        "https://department.gov.in/scheme",
-        2,
-    ))
+    async def fetch():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await retrieval._get(client, "https://department.gov.in/scheme", 2)
+
+    result = asyncio.run(fetch())
 
     assert result is None
     assert len(calls) == 1

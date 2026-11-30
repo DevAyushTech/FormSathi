@@ -6,21 +6,21 @@
 **A citizen-first navigator that turns confusing government scheme documents into clear, evidence-backed guidance.**
 
 <p>
-  <a href="https://form-saathi.netlify.app/"><strong>🌐 Live Web App (Netlify)</strong></a> ·
-  <a href="https://form-sathi-eta.vercel.app/"><strong>Backup Deployment (Vercel)</strong></a> ·
+  <a href="https://form-sathi-khaki.vercel.app/"><strong>🌐 Live Web App (Vercel)</strong></a> ·
   <a href="https://formsathi-api.onrender.com/"><strong>⚙️ Live API</strong></a> ·
   <a href="https://formsathi-api.onrender.com/docs"><strong>📚 API Docs</strong></a> ·
-  <a href="https://github.com/sonalisharmas2006-oss/FormSathi"><strong>💻 Source Code</strong></a>
+  <a href="https://github.com/DevAyushTech/FormSathi"><strong>💻 Source Code</strong></a>
 </p>
 
-![Frontend](https://img.shields.io/badge/Frontend-Netlify-00C7B7?logo=netlify)
-![Backup](https://img.shields.io/badge/Backup-Vercel-black?logo=vercel)
+![Frontend](https://img.shields.io/badge/Frontend-Vercel-black?logo=vercel)
 ![Backend](https://img.shields.io/badge/API-Render-46E3B7?logo=render)
 ![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi)
 ![Status](https://img.shields.io/badge/Project-Prototype%20%7C%20Hackathon-orange)
 
 </div>
+
+> **Prototype mode:** FormSathi currently does not require an account. Recent chats and analyzed document context are stored in the visitor's browser. Anonymous PDF uploads are processed in the Render instance's local document repository; this storage is temporary and may be cleared by a service restart/redeploy. Do not upload sensitive personal documents to this public demo. True cross-device private history requires a dedicated anonymous identity and durable storage layer.
 
 ---
 

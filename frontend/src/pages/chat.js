@@ -29,11 +29,8 @@ function restoreChat(){
 function requestKnowledgeContext() {
   const transcript = conversation.slice(-10).map(message => message.content).join(' ')
   const combined = (transcript + ' ' + documentContext).toLowerCase()
-  const relevant = /\bsvmcm\b|swami vivekananda|merit.?cum.?means|kanyashree|\bsvmcs?\b/.test(combined)
-  if (!relevant) return documentContext
-  const knowledge = SVMCM_SOURCE_CONTEXT
-  const documentBudget = Math.max(0, 15500 - knowledge.length)
-  return [knowledge, documentContext.slice(0, documentBudget)].filter(Boolean).join('\n\n')
+  const relevant = /\\bsvmcm\\b|swami vivekananda|merit.?cum.?means|kanyashree|\\bsvmcs?\\b/.test(combined)
+  return relevant ? SVMCM_SOURCE_CONTEXT : ''
 }
 
 async function api(path, options = {}) {
@@ -58,11 +55,14 @@ function renderAssistant(thread, text, sources = []) {
   content.append(title, body)
   if (sources.length) {
     const list=document.createElement('div');list.className='chat-source-list'
-    const label=document.createElement('small');label.textContent='Official sources';list.append(label)
+    const label=document.createElement('small');label.textContent='Sources used';list.append(label)
     sources.forEach(source=>{
       if(!source.official_url||!source.official_url.startsWith('https://'))return
+      const item=document.createElement('div');item.className='chat-source-item'
       const a=document.createElement('a');a.href=source.official_url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=source.title;a.title=source.description||source.title
-      list.append(a)
+      const meta=document.createElement('small')
+      meta.textContent=(source.is_official?'Official government source':'Institutional source')+(source.retrieved_at?' · Retrieved '+source.retrieved_at.slice(0,10):'')
+      item.append(a,meta);list.append(item)
     })
     content.append(list)
   }
@@ -174,7 +174,7 @@ export async function render({restore = true} = {}) {
     thread.scrollTop=thread.scrollHeight
     setBusy(form,input,true)
     try {
-      const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-10),session_id:chatSessionId,document_context:requestKnowledgeContext()})})
+      const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-10),session_id:chatSessionId,document_context:documentContext,knowledge_context:requestKnowledgeContext()})})
       pending.remove()
       if(result.session_id)chatSessionId=result.session_id
       renderAssistant(thread,result.reply,result.sources||[])

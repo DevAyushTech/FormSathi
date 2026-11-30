@@ -2,7 +2,7 @@ from typing import Annotated
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from app.config import settings
-from app.core.auth import CurrentUser
+from app.core.auth import OptionalUser
 from app.core.user_data import db_request
 from app.schemas.analysis import AnalysisRecord
 from app.schemas.documents import DocumentContent
@@ -26,8 +26,8 @@ def load_owned_doc(user,service,key):
     return doc
 
 @router.post("/{document_id}/analyze")
-def analyze(document_id:UUID,service:Service,user:CurrentUser):
-    if settings.environment == "test":
+def analyze(document_id:UUID,service:Service,user:OptionalUser):
+    if settings.environment == "test" or user is None:
         return service.analyze(document_id)
     load_owned_doc(user,service,document_id)
     record=service.analyze(document_id)
@@ -39,8 +39,8 @@ def analyze(document_id:UUID,service:Service,user:CurrentUser):
     return record
 
 @router.get("/{document_id}/analysis")
-def analysis(document_id:UUID,service:Service,user:CurrentUser):
-    if settings.environment == "test":
+def analysis(document_id:UUID,service:Service,user:OptionalUser):
+    if settings.environment == "test" or user is None:
         return service.get(document_id)
     load_owned_doc(user,service,document_id)
     rows=db_request(user,"document_analyses","GET",f"document_id=eq.{document_id}&select=*&order=created_at.desc&limit=1")

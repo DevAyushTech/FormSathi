@@ -189,34 +189,128 @@ export async function render({restore = true} = {}) {
   let voiceActive=false
   let voiceWaitingForReply=false
   let recognition=null
+  let restartTimer=null
+  let recognitionStarting=false
   const voiceButton=document.getElementById('voice-btn')
   const voiceLanguage=document.getElementById('voice-language')
+  const voiceStatus=document.createElement('span')
+  voiceStatus.id='voice-status';voiceStatus.className='voice-status';voiceStatus.setAttribute('aria-live','polite')
+  voiceButton.before(voiceStatus)
   voiceLanguage.value=localStorage.getItem('formsathi-voice-language')||'en-IN'
-  voiceLanguage.addEventListener('change',()=>{localStorage.setItem('formsathi-voice-language',voiceLanguage.value);if(voiceActive){recognition?.stop();startListening()}})
   const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition
-  function startListening(){
-    if(!voiceActive||voiceWaitingForReply||!SpeechRecognition)return
-    recognition=new SpeechRecognition();recognition.lang=voiceLanguage.value;recognition.interimResults=true;recognition.continuous=false
-    recognition.onresult=e=>{const result=e.results[e.results.length-1];if(result.isFinal){voiceWaitingForReply=true;input.value=result[0].transcript;send(result[0].transcript)}}
-    recognition.onerror=e=>{if(e.error!=='no-speech'&&e.error!=='aborted'){voiceActive=false;voiceButton.textContent='🎙';voiceButton.classList.remove('voice-active');alert('Voice recognition error: '+e.error)}}
-    recognition.onend=()=>{if(voiceActive&&!voiceWaitingForReply)setTimeout(startListening,250)}
-    try{recognition.start()}catch{}
+  const setVoiceStatus=(value)=>{voiceStatus.textContent=value}
+  const scheduleListening=(delay=350)=>{
+    clearTimeout(restartTimer)
+    if(voiceActive&&!voiceWaitingForReply)restartTimer=setTimeout(startListening,delay)
   }
+  function startListening(){
+    if(!voiceActive||voiceWaitingForReply||recognitionStarting||!SpeechRecognition)return
+    recognitionStarting=true
+    const current=new SpeechRecognition()
+    recognition=current
+    current.lang=voiceLanguage.value
+    current.interimResults=true
+    current.continuous=false
+    current.maxAlternatives=1
+    current.onstart=()=>{recognitionStarting=false;setVoiceStatus('Listening…')}
+    current.onresult=event=>{
+      let finalText=''
+      let interimText=''
+      for(let i=event.resultIndex;i<event.results.length;i++){
+        const part=event.results[i][0]?.transcript||''
+        if(event.results[i].isFinal)finalText+=part
+        else interimText+=part
+      }
+      if(interimText)setVoiceStatus('Hearing: '+interimText.slice(0,70))
+      if(finalText.trim()){
+        voiceWaitingForReply=true
+        setVoiceStatus('Thinking…')
+        try{current.stop()}catch{}
+        input.value=finalText.trim()
+        send(finalText.trim())
+      }
+    }
+    current.onerror=event=>{
+      recognitionStarting=false
+      if(event.error==='aborted')return
+      if(event.error==='no-speech'){setVoiceStatus('No speech detected · listening again…');scheduleListening(700);return}
+      if(event.error==='not-allowed'||event.error==='service-not-allowed'){
+        voiceActive=false;voiceWaitingForReply=false;voiceButton.textContent='🎙';voiceButton.classList.remove('voice-active')
+        setVoiceStatus('Microphone permission denied. Allow microphone access and try again.');return
+      }
+      if(event.error==='audio-capture'){
+        setVoiceStatus('No microphone detected. Check your microphone and try again.');scheduleListening(1500);return
+      }
+      setVoiceStatus('Voice recognition interrupted · reconnecting…')
+      scheduleListening(900)
+    }
+    current.onend=()=>{
+      recognitionStarting=false
+      if(voiceActive&&!voiceWaitingForReply)scheduleListening(300)
+    }
+    try{current.start()}
+    catch(error){
+      recognitionStarting=false
+      setVoiceStatus(error.name==='InvalidStateError'?'Restarting microphone…':'Could not start microphone · retrying…')
+      scheduleListening(900)
+    }
+  }
+  voiceLanguage.addEventListener('change',()=>{
+    localStorage.setItem('formsathi-voice-language',voiceLanguage.value)
+    if(voiceActive){
+      voiceWaitingForReply=false
+      window.speechSynthesis?.cancel()
+      try{recognition?.stop()}catch{}
+      setVoiceStatus('Switching language…')
+      scheduleListening(650)
+    }
+  })
   function speak(text){
-    if(!('speechSynthesis' in window)){voiceWaitingForReply=false;startListening();return}
+    if(!('speechSynthesis' in window)){
+      setVoiceStatus('Speech playback is unavailable in this browser.')
+      voiceWaitingForReply=false;scheduleListening();return
+    }
+    voiceWaitingForReply=true
+    setVoiceStatus('Speaking…')
     window.speechSynthesis.cancel()
-    const utter=new SpeechSynthesisUtterance(text);utter.lang=voiceLanguage.value
-    const voices=window.speechSynthesis.getVoices()
-    const preferred=voices.find(v=>v.lang.toLowerCase()===voiceLanguage.value.toLowerCase())||voices.find(v=>v.lang.toLowerCase().startsWith(voiceLanguage.value.slice(0,2).toLowerCase()))
-    if(preferred)utter.voice=preferred
-    utter.onend=()=>{voiceWaitingForReply=false;if(voiceActive)startListening()}
-    utter.onerror=()=>{voiceWaitingForReply=false;if(voiceActive)startListening()}
+    const utter=new SpeechSynthesisUtterance(text)
+    utter.lang=voiceLanguage.value
+    const chooseVoice=()=>{
+      const voices=window.speechSynthesis.getVoices()
+      const language=voiceLanguage.value.toLowerCase()
+      const preferred=voices.find(v=>v.lang.toLowerCase()===language)||voices.find(v=>v.lang.toLowerCase().startsWith(language.slice(0,2)))
+      if(preferred)utter.voice=preferred
+    }
+    chooseVoice()
+    utter.onend=()=>{voiceWaitingForReply=false;if(voiceActive){setVoiceStatus('Listening…');scheduleListening(300)}}
+    utter.onerror=()=>{voiceWaitingForReply=false;if(voiceActive){setVoiceStatus('Speech playback interrupted · listening…');scheduleListening(500)}}
     window.speechSynthesis.speak(utter)
   }
-  voiceButton.addEventListener('click',()=>{
-    if(!SpeechRecognition){alert('Voice recognition is not supported in this browser. Use Chrome or Edge.');return}
-    if(voiceActive){voiceActive=false;voiceWaitingForReply=false;recognition?.stop();window.speechSynthesis.cancel();voiceButton.textContent='🎙';voiceButton.classList.remove('voice-active');return}
-    voiceActive=true;voiceWaitingForReply=false;voiceButton.textContent='⏹';voiceButton.classList.add('voice-active');startListening()
+  async function startVoice(){
+    if(!SpeechRecognition){setVoiceStatus('Voice input is not supported here. Please use Chrome or Edge.');return}
+    if(!navigator.mediaDevices?.getUserMedia){setVoiceStatus('Microphone access requires a secure browser connection.');return}
+    try{
+      setVoiceStatus('Requesting microphone permission…')
+      const stream=await navigator.mediaDevices.getUserMedia({audio:true})
+      stream.getTracks().forEach(track=>track.stop())
+      voiceActive=true;voiceWaitingForReply=false
+      voiceButton.textContent='⏹';voiceButton.classList.add('voice-active')
+      setVoiceStatus('Starting voice assistant…')
+      startListening()
+    }catch(error){
+      setVoiceStatus(error.name==='NotAllowedError'?'Microphone permission denied. Allow access in browser settings.':'Microphone unavailable. Check your device and try again.')
+    }
+  }
+  voiceButton.addEventListener('click',async()=>{
+    if(voiceActive){
+      voiceActive=false;voiceWaitingForReply=false;clearTimeout(restartTimer)
+      try{recognition?.abort()}catch{}
+      window.speechSynthesis?.cancel()
+      voiceButton.textContent='🎙';voiceButton.classList.remove('voice-active')
+      setVoiceStatus('Voice assistant stopped.')
+      return
+    }
+    await startVoice()
   })
   thread.addEventListener('click',e=>{const btn=e.target.closest('.prompt-card');if(btn){input.value=btn.firstChild.textContent.trim();input.focus({preventScroll:true})}})
   form.addEventListener('submit',e=>{e.preventDefault();const text=input.value.trim();if(!text)return;input.value='';input.style.height='auto';send(text)})

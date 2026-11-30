@@ -1,6 +1,15 @@
 import { defineConfig } from 'vite'
 
 export default defineConfig({
+  server: {
+    proxy: {
+      '/api': {
+        target: 'https://formsathi-api.onrender.com',
+        changeOrigin: true,
+        secure: true
+      }
+    }
+  },
   build: {
     rollupOptions: {
       input: {

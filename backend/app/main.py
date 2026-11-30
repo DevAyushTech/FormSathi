@@ -33,6 +33,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 register_handlers(app)
-configure_cors(app, settings.cors_origins)
+cors_origins = list(dict.fromkeys([*settings.cors_origins, "https://form-sathi-khaki.vercel.app"]))
+configure_cors(app, cors_origins)
 app.include_router(root.router)
 app.include_router(v1.router, prefix=settings.api_prefix)

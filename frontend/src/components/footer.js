@@ -3,7 +3,7 @@ export function initFooter() {
     <div class="wrap">
       <div class="foot-row">
         <div>
-          <span class="foot-brand-name">FormSathi</span>
+          <span class="formsathi-logo foot-logo" role="img" aria-label="FormSathi logo"></span><span class="foot-brand-name">FormSathi</span>
           <span class="foot-brand-sub">Government Schemes Assistant</span>
         </div>
         <nav aria-label="Footer navigation">

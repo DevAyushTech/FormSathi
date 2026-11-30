@@ -6,21 +6,21 @@
 **A citizen-first navigator that turns confusing government scheme documents into clear, evidence-backed guidance.**
 
 <p>
-  <a href="https://form-saathi.netlify.app/"><strong>🌐 Live Web App (Netlify)</strong></a> ·
-  <a href="https://form-sathi-eta.vercel.app/"><strong>Backup Deployment (Vercel)</strong></a> ·
+  <a href="https://form-sathi-khaki.vercel.app/"><strong>🌐 Live Web App (Vercel)</strong></a> ·
   <a href="https://formsathi-api.onrender.com/"><strong>⚙️ Live API</strong></a> ·
   <a href="https://formsathi-api.onrender.com/docs"><strong>📚 API Docs</strong></a> ·
-  <a href="https://github.com/sonalisharmas2006-oss/FormSathi"><strong>💻 Source Code</strong></a>
+  <a href="https://github.com/DevAyushTech/FormSathi"><strong>💻 Source Code</strong></a>
 </p>
 
-![Frontend](https://img.shields.io/badge/Frontend-Netlify-00C7B7?logo=netlify)
-![Backup](https://img.shields.io/badge/Backup-Vercel-black?logo=vercel)
+![Frontend](https://img.shields.io/badge/Frontend-Vercel-black?logo=vercel)
 ![Backend](https://img.shields.io/badge/API-Render-46E3B7?logo=render)
 ![Python](https://img.shields.io/badge/Python-3.12+-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-API-009688?logo=fastapi)
 ![Status](https://img.shields.io/badge/Project-Prototype%20%7C%20Hackathon-orange)
 
 </div>
+
+> **Prototype mode:** FormSathi currently does not require an account. Recent chats and analyzed document context are stored in the visitor's browser. Anonymous PDF uploads are processed in the Render instance's local document repository; this storage is temporary and may be cleared by a service restart/redeploy. Do not upload sensitive personal documents to this public demo. True cross-device private history requires a dedicated anonymous identity and durable storage layer.
 
 ---
 
@@ -46,12 +46,12 @@ It helps users move from a document full of bureaucracy to a structured view of:
 
 ## 🏗️ System architecture
 
-The architecture below reflects the current codebase and deployment topology. The frontend and API are deployed separately; document processing and analysis are handled by the FastAPI backend.
+The architecture below reflects the current codebase and deployment topology. The Vercel frontend and Render API are deployed separately. The prototype uses browser-local anonymous chat history and instance-local anonymous document processing; it does not require Supabase Auth.
 
 ```mermaid
 flowchart TD
     Citizen["👤 Citizen / User"] --> Web["FormSathi Web App"]
-    Web -->|HTTPS| Netlify["Netlify · Primary Frontend Hosting"]
+    Web -->|HTTPS| Netlify["Vercel · Frontend Hosting"]
     Vercel --> UI["Responsive UI · Multi-page Vite App"]
     UI --> Router["Client-side Router"]
     Router --> Pages["Home · Benefits · About · Safety · Chat"]
@@ -74,7 +74,7 @@ flowchart TD
       Analysis --> Evidence["Evidence & Schema Validation"]
     end
 
-    UI -->|Upload · Retrieve · Analyze · JWT| Documents
+    UI -->|Anonymous upload · Retrieve · Analyze| Documents
     UI -->|Health / API calls| Root
     Evidence --> Response["Structured Results + Citations + Warnings"]
     Response --> UI
@@ -118,8 +118,7 @@ sequenceDiagram
 
 | Layer | Platform | URL |
 |---|---|---|
-| Web application (primary) | **Netlify** | [form-saathi.netlify.app](https://form-saathi.netlify.app/) |
-| Backup web application | **Vercel** | [form-sathi-eta.vercel.app](https://form-sathi-eta.vercel.app/) |
+| Web application | **Vercel** | [form-sathi-khaki.vercel.app](https://form-sathi-khaki.vercel.app/) |
 | Backend API | **Render** | [formsathi-api.onrender.com](https://formsathi-api.onrender.com/) |
 | API health | FastAPI | [Health endpoint](https://formsathi-api.onrender.com/api/v1/health) |
 | Conversational endpoint | POST `/api/v1/chat` | Citizen-safe AI chat |
@@ -241,7 +240,7 @@ Use the local URL printed by Vite.
 
 ## 🔌 Integration configuration
 
-The frontend uses the public Supabase anon/publishable key for sign-in; the backend uses the same public key to validate sessions and access user-scoped rows. Do not place a service-role key in either application. Apply every SQL migration under `supabase/migrations/` before enabling authenticated document workflows. Configure the frontend Vite variables and backend Supabase variables in the respective hosting environments.
+The currently deployed chat prototype is anonymous: it does not show a login flow. Chat history and analyzed-document context are stored in browser `localStorage`, so they persist across refreshes in the same browser but do not sync across devices or browsers. The frontend sends API requests through a same-origin Vercel rewrite to the Render API, avoiding a browser-to-Render CORS dependency. The repository still contains Supabase schema/auth migrations from an earlier authenticated architecture; those migrations are not evidence that the live anonymous prototype currently uses Supabase Auth or durable Supabase document storage. The Render service is managed from a separate deployment repository, so its environment variables and deployment source must be checked in that Render project.
 
 ## 🧪 Quality checks
 
@@ -266,10 +265,10 @@ FormSathi is a prototype and **not an official government service**.
 - Document analysis is opt-in; uploading does not automatically call an AI provider.
 - Use an AI provider appropriate for the sensitivity of the document.
 - Extracted evidence improves traceability but is not a guarantee of semantic correctness.
-- Original uploads and extracted payloads are stored in a private Supabase Storage bucket and RLS-protected tables.
-- Authenticated users can save chat sessions and document analysis records in Supabase.
-- The Supabase SQL migrations must be applied to the deployed project and Vercel's public Supabase environment variables must be configured before authenticated workflows work.
-- The backend uses temporary local files only as a processing cache; durable data is stored in Supabase.
+- The current anonymous backend endpoints store uploaded files and extracted JSON records in the Render instance's local filesystem. That storage is not durable across instance replacement/redeploy and is not user-isolated by login ownership.
+- Browser chat history and document context are saved in `localStorage`; clearing browser data removes them, and they are not available on another device.
+- Do not upload sensitive personal documents to the public prototype until private per-user authorization and durable storage are enabled.
+- Supabase migrations remain in the repository for a possible authenticated architecture, but the current anonymous chat/document endpoints do not demonstrate that this storage path is active.
 - Encryption-at-rest is provided by the hosting/storage providers. Background jobs, retries across restarts, and full recovery are not implemented yet.
 - Verify eligibility, deadlines, benefit amounts, and application decisions with the official department.
 
@@ -303,6 +302,38 @@ If you are exploring the project, start with the live app, inspect the API docs,
 
 **Making public benefits easier to understand—one document at a time. 🇮🇳**
 
-[Live App (Netlify)](https://form-saathi.netlify.app/) · [Backup (Vercel)](https://form-sathi-eta.vercel.app/) · [API](https://formsathi-api.onrender.com/) · [API Docs](https://formsathi-api.onrender.com/docs)
+[Live App (Vercel)](https://form-sathi-khaki.vercel.app/) · [API](https://formsathi-api.onrender.com/) · [API Docs](https://formsathi-api.onrender.com/docs)
 
 </div>
+
+
+## Universal scheme discovery
+
+The anonymous chat can retrieve scheme information without a PDF upload. The backend
+uses free DuckDuckGo HTML search with an independent Google HTML fallback, then filters results to Indian government
+domains (`.gov.in`, `.nic.in`, and government domains) before opening pages. If no
+government result is found, it tries a limited institutional fallback (`.ac.in` and
+`.edu.in`); general blogs and commercial SEO domains are not used as sources.
+
+Retrieved page excerpts are supplied to the existing OpenAI-compatible chat model as
+untrusted evidence. The model is instructed to cite only sources included in the request,
+avoid invented deadlines/amounts/documents, identify unverified details, and remember
+scheme context from recent messages. The frontend displays source links, source type,
+and retrieval date.
+
+Retrieval is deliberately optional: timeouts, blocked pages, empty results, or rate limits
+fall back to the existing scheme-source directory (when configured) or a transparent
+no-live-retrieval response. A process-local cache holds normal queries for up to four
+hours and volatile eligibility/deadline/amount/document queries for twenty minutes;
+negative results are cached for five minutes. This cache is not durable across Render
+restarts. No paid search API or new database service is required.
+
+The SVMCM guideline snapshot remains a separate bundled knowledge context. Uploaded
+documents remain a third, distinct context. When sources conflict, the assistant is
+instructed to explain the conflict rather than silently combine them.
+
+**Deployment note:** the backend code changes require a redeploy of the existing
+`formsathi-api` Render service. The service was not visible in the connected Render
+workspace during this task, so the new retrieval code is committed but its live runtime
+cannot be claimed as deployed or verified until that service builds this repository's
+`main` branch (or its backend source is updated from these commits).

@@ -1460,3 +1460,68 @@ img { content-visibility: auto; }
 
 /* Multilingual voice mode */
 .voice-language{max-width:94px;border:1px solid #e7ddd4;border-radius:16px;background:#fffaf6;color:#5d4432;font-size:11px;padding:6px 4px;outline:none}.voice-language:focus{border-color:#b58a65}.composer-voice.voice-active{background:#f6dfd7;color:#a43d20;animation:voicePulse 1.2s infinite}
+
+
+/* Anonymous prototype and accessible voice session states */
+.anonymous-mode {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--brown-mid);
+  padding: 8px 12px;
+}
+.voice-status {
+  display: inline-block;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--brown-mid);
+  font-size: 11px;
+  align-self: center;
+}
+#voice-btn:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 640px) {
+  .voice-status { max-width: 92px; font-size: 10px; }
+}
+
+.chat-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.chat-file-input:focus-visible + #chat-input {
+  outline: 2px solid var(--tan);
+}
+.composer-attach { display: inline-flex; align-items: center; justify-content: center; }
+
+
+/* Official FormSathi emblem — supplied final brand artwork */
+.formsathi-logo{display:inline-block;flex:0 0 auto;width:42px;height:42px;background-image:url("data:image/webp;base64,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");background-repeat:no-repeat;background-position:center;background-size:contain;border-radius:8px;vertical-align:middle}
+.brand{flex-direction:row;align-items:center;gap:10px}
+.brand .formsathi-logo{width:46px;height:46px}
+.foot-logo{width:48px;height:48px;margin-bottom:8px}
+.chat-brand .formsathi-logo{width:30px;height:30px}
+.assistant-mark.formsathi-logo{width:34px;height:34px;border-radius:7px}
+.welcome-symbol.formsathi-logo{width:62px;height:62px;border-radius:10px;background-size:contain}
+@media(max-width:600px){.brand .formsathi-logo{width:38px;height:38px}.foot-logo{width:42px;height:42px}}
+
+/* Make the document picker discoverable and reliably label its native file input. */
+.chat-composer .composer-attach{width:auto;min-width:34px;padding:0 8px;gap:5px;white-space:nowrap;cursor:pointer}
+.chat-composer .attach-label-text{font-size:12px;font-weight:600;letter-spacing:0;color:#70543c}
+.chat-composer .composer-attach{position:relative;overflow:hidden}.chat-composer .chat-file-input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;clip:auto;overflow:hidden;white-space:nowrap;border:0}
+.chat-file-input:focus-visible + #chat-input{outline:2px solid var(--tan)}
+@media(max-width:480px){.chat-composer .attach-label-text{font-size:11px}}
+
+.chat-composer .composer-attach:focus-within{outline:2px solid var(--tan);outline-offset:2px}
+
+.chat-source-list{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid rgba(112,84,60,.18)}
+.chat-source-list>small{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#80654d}
+.chat-source-item{display:flex;flex-direction:column;gap:2px;min-width:0}
+.chat-source-item a{font-size:12px;color:#765538;text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+.chat-source-item small{font-size:10px;color:#8b8178}

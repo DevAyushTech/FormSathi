@@ -61,7 +61,7 @@ function renderAssistant(thread, text, sources = []) {
       const item=document.createElement('div');item.className='chat-source-item'
       const a=document.createElement('a');a.href=source.official_url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=source.title;a.title=source.description||source.title
       const meta=document.createElement('small')
-      meta.textContent=(source.is_official?'Official government source':'Institutional source')+(source.retrieved_at?' · Retrieved '+source.retrieved_at.slice(0,10):'')
+      meta.textContent=(source.is_official?'Official government':'Institutional')+(source.page_accessed?' page':' search snippet')+(source.retrieved_at?' · Retrieved '+source.retrieved_at.slice(0,10):'')
       item.append(a,meta);list.append(item)
     })
     content.append(list)

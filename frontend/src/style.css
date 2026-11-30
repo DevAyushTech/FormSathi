@@ -1483,3 +1483,19 @@ img { content-visibility: auto; }
 @media (max-width: 640px) {
   .voice-status { max-width: 92px; font-size: 10px; }
 }
+
+.chat-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.chat-file-input:focus-visible + #chat-input {
+  outline: 2px solid var(--tan);
+}
+.composer-attach { display: inline-flex; align-items: center; justify-content: center; }

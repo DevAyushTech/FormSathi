@@ -43,7 +43,7 @@ def test_retrieve_fetches_official_page_and_returns_citation_metadata():
 
     assert len(found) == 1
     assert found[0]["is_official"] is True
-    assert found[0]["source_type"] == "official_government"
+    assert found[0]["source_type"] == "official_government_page"
     assert found[0]["official_url"] == "https://scholarship.gov.in/schemes/example"
     assert "Students must apply before 30 June" in found[0]["excerpt"]
     assert "retrieved_at" in found[0]
@@ -99,7 +99,7 @@ def test_rejects_commercial_results_and_uses_institutional_fallback():
     assert len(searches) == 2
     assert len(found) == 1
     assert found[0]["is_official"] is False
-    assert found[0]["source_type"] == "institutional"
+    assert found[0]["source_type"] == "institutional_page"
     assert found[0]["official_url"] == "https://university.ac.in/scholarships"
 
 

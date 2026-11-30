@@ -1,0 +1,247 @@
+"""Free, source-first discovery of Indian government scheme information.
+
+Search uses DuckDuckGo's public HTML endpoint (no API key). Results are filtered
+to Indian government domains first; institutional sources are a fallback only.
+Fetched pages are treated as untrusted data and are never executed.
+"""
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import re
+import socket
+import time
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from html.parser import HTMLParser
+from threading import Lock
+from urllib.parse import parse_qs, unquote, urljoin, urlparse
+
+import httpx
+
+SEARCH_URL = "https://html.duckduckgo.com/html/"
+SEARCH_TIMEOUT = 8.0
+PAGE_TIMEOUT = 7.0
+MAX_SEARCH_RESULTS = 8
+MAX_FETCHED_SOURCES = 4
+MAX_PAGE_CHARS = 6500
+CACHE_TTL_SECONDS = 4 * 60 * 60
+_FAILURE_TTL_SECONDS = 5 * 60
+_CACHE: dict[str, tuple[float, list[dict]]] = {}
+_CACHE_LOCK = Lock()
+
+_SCHEME_TERMS = re.compile(
+    r"\b(scheme|yojana|scholarship|fellowship|pension|subsidy|benefit|"
+    r"government|sarkari|eligib|application|apply|deadline|documents|"
+    r"financial assistance|welfare|kanyashree|lakshmir|svmcm|pm.?kisan|"
+    r"ayushman|nsp|post.?matric|pre.?matric|sc.?st|obc|ews|widow|farmer)\b",
+    re.I,
+)
+
+
+def should_retrieve(text: str) -> bool:
+    return bool(_SCHEME_TERMS.search(text or ""))
+
+
+def _normalise_url(raw: str) -> str | None:
+    value = unquote(raw.strip())
+    parsed = urlparse(value)
+    if parsed.netloc.lower() in {"duckduckgo.com", "www.duckduckgo.com"}:
+        target = parse_qs(parsed.query).get("uddg", [])
+        if target:
+            value = target[0]
+            parsed = urlparse(value)
+    if parsed.scheme != "https" or not parsed.hostname:
+        return None
+    host = parsed.hostname.lower().rstrip(".")
+    try:
+        ipaddress.ip_address(host)
+        return None
+    except ValueError:
+        pass
+    if host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
+        return None
+    return parsed._replace(fragment="").geturl()
+
+
+def _domain_tier(url: str) -> int:
+    host = (urlparse(url).hostname or "").lower()
+    if host.endswith((".gov.in", ".nic.in", ".gov")) or host in {
+        "india.gov.in", "myScheme.gov.in".lower(), "scholarships.gov.in",
+        "pmkisan.gov.in", "pmjay.gov.in",
+    }:
+        return 1
+    if host.endswith((".ac.in", ".edu.in")):
+        return 2
+    return 99
+
+
+class _SearchParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.results: list[dict] = []
+        self._anchor: dict | None = None
+        self._snippet: dict | None = None
+
+    def handle_starttag(self, tag: str, attrs):
+        attrs = dict(attrs)
+        classes = set((attrs.get("class") or "").split())
+        if tag == "a" and "result__a" in classes:
+            self._anchor = {"href": attrs.get("href", ""), "title": ""}
+        if "result__snippet" in classes:
+            self._snippet = {"text": ""}
+
+    def handle_data(self, data: str):
+        if self._anchor is not None:
+            self._anchor["title"] += data
+        if self._snippet is not None:
+            self._snippet["text"] += data
+
+    def handle_endtag(self, tag: str):
+        if tag == "a" and self._anchor is not None:
+            self.results.append(self._anchor)
+            self._anchor = None
+        if self._snippet is not None and tag in {"a", "div", "td"}:
+            if self.results:
+                self.results[-1]["snippet"] = self._snippet["text"].strip()
+            self._snippet = None
+
+
+class _TextParser(HTMLParser):
+    SKIP = {"script", "style", "noscript", "svg", "nav", "footer", "header"}
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.skip = 0
+
+    def handle_starttag(self, tag: str, attrs):
+        if tag in self.SKIP:
+            self.skip += 1
+
+    def handle_endtag(self, tag: str):
+        if tag in self.SKIP and self.skip:
+            self.skip -= 1
+        elif tag in {"p", "li", "h1", "h2", "h3", "tr", "br"} and not self.skip:
+            self.parts.append("\n")
+
+    def handle_data(self, data: str):
+        if not self.skip:
+            text = re.sub(r"\s+", " ", data).strip()
+            if text:
+                self.parts.append(text)
+
+    def text(self) -> str:
+        value = re.sub(r"[ \t]+", " ", " ".join(self.parts))
+        value = re.sub(r"\n\s*\n+", "\n", value)
+        return value.strip()[:MAX_PAGE_CHARS]
+
+
+def _public_host(url: str) -> bool:
+    host = urlparse(url).hostname or ""
+    try:
+        addresses = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    except OSError:
+        return False
+    return bool(addresses) and all(
+        not (ipaddress.ip_address(row[4][0]).is_private
+             or ipaddress.ip_address(row[4][0]).is_loopback
+             or ipaddress.ip_address(row[4][0]).is_link_local
+             or ipaddress.ip_address(row[4][0]).is_reserved)
+        for row in addresses
+    )
+
+
+async def _get(client: httpx.AsyncClient, url: str, timeout: float) -> httpx.Response | None:
+    current = _normalise_url(url)
+    for _ in range(4):
+        if not current or _domain_tier(current) == 99 or not _public_host(current):
+            return None
+        try:
+            response = await client.get(current, timeout=timeout, follow_redirects=False)
+        except httpx.HTTPError:
+            return None
+        if response.status_code in {301, 302, 303, 307, 308}:
+            location = response.headers.get("location")
+            if not location:
+                return None
+            current = _normalise_url(urljoin(current, location))
+            continue
+        if response.status_code >= 400:
+            return None
+        return response
+    return None
+
+
+async def retrieve(query: str, *, transport: httpx.AsyncBaseTransport | None = None) -> list[dict]:
+    """Return a small set of retrieved scheme sources, or [] on any retrieval failure."""
+    clean = re.sub(r"\s+", " ", (query or "")).strip()[:500]
+    if not clean or not should_retrieve(clean):
+        return []
+    key = clean.lower()
+    now = time.monotonic()
+    with _CACHE_LOCK:
+        cached = _CACHE.get(key)
+        if cached and cached[0] > now:
+            return [dict(item) for item in cached[1]]
+
+    results: list[dict] = []
+    try:
+        async with httpx.AsyncClient(
+            headers={"User-Agent": "FormSathi/1.0 (public-benefit information; contact: support@formsathi.in)",
+                     "Accept": "text/html,application/xhtml+xml"},
+            timeout=SEARCH_TIMEOUT,
+            trust_env=False,
+            transport=transport,
+        ) as client:
+            search_response = await client.get(
+                SEARCH_URL,
+                params={"q": f"{clean} India government official scheme eligibility site:gov.in OR site:nic.in"},
+            )
+            search_response.raise_for_status()
+            parser = _SearchParser()
+            parser.feed(search_response.text)
+            candidates = []
+            seen = set()
+            for row in parser.results[:MAX_SEARCH_RESULTS]:
+                url = _normalise_url(row.get("href", ""))
+                if not url or url in seen or _domain_tier(url) == 99:
+                    continue
+                seen.add(url)
+                candidates.append({
+                    "title": re.sub(r"\s+", " ", row.get("title", "")).strip()[:180],
+                    "url": url,
+                    "snippet": re.sub(r"\s+", " ", row.get("snippet", "")).strip()[:700],
+                    "tier": _domain_tier(url),
+                })
+            candidates.sort(key=lambda item: (item["tier"], not bool(item["snippet"])))
+            for candidate in candidates[:MAX_FETCHED_SOURCES]:
+                page_response = await _get(client, candidate["url"], PAGE_TIMEOUT)
+                page_text = ""
+                if page_response is not None and "html" in page_response.headers.get("content-type", "").lower():
+                    page_parser = _TextParser()
+                    page_parser.feed(page_response.text[:500_000])
+                    page_text = page_parser.text()
+                excerpt = page_text or candidate["snippet"]
+                if not excerpt:
+                    continue
+                results.append({
+                    "title": candidate["title"] or urlparse(candidate["url"]).hostname,
+                    "official_url": candidate["url"],
+                    "description": candidate["snippet"] or excerpt[:500],
+                    "excerpt": excerpt[:MAX_PAGE_CHARS],
+                    "source_type": "official_government" if candidate["tier"] == 1 else "institutional",
+                    "is_official": candidate["tier"] == 1,
+                    "retrieved_at": datetime.now(UTC).isoformat(),
+                })
+    except (httpx.HTTPError, ValueError, TypeError, OSError):
+        results = []
+
+    with _CACHE_LOCK:
+        _CACHE[key] = (time.monotonic() + (CACHE_TTL_SECONDS if results else _FAILURE_TTL_SECONDS),
+                       [dict(item) for item in results])
+    return results
+
+
+def clear_cache() -> None:
+    with _CACHE_LOCK:
+        _CACHE.clear()

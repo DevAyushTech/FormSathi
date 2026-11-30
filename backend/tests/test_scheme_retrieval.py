@@ -235,3 +235,18 @@ def test_google_is_used_when_duckduckgo_has_no_results():
 def test_google_redirect_url_is_unwrapped_and_domain_checked():
     url = "https://www.google.com/url?q=https%3A%2F%2Fpmkisan.gov.in%2F"
     assert retrieval._normalise_url(url) == "https://pmkisan.gov.in/"
+
+
+
+def test_personal_eligibility_details_are_removed_before_external_search():
+    query = (
+        "I am 19, OBC, family income ₹2,50,000 per annum; "
+        "find scholarships for engineering students in West Bengal"
+    )
+    clean = retrieval.sanitize_search_query(query)
+
+    assert "19" not in clean
+    assert "OBC" not in clean
+    assert "2,50,000" not in clean
+    assert "engineering students" in clean
+    assert "West Bengal" in clean

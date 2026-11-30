@@ -1,15 +1,32 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'https://formsathi-api.onrender.com').replace(/\/$/, '')
-import { getSession, signIn, signUp, signOut, authHeaders, refreshSession } from '../auth.js'
 
 const conversation = []
 let chatSessionId = null
 let documentContext = ''
 const STORAGE_KEY = 'formsathi-chat-state-v1'
-function persistChat(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({conversation,chatSessionId,documentContext}))}catch{}}
-function restoreChat(){try{const s=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');if(Array.isArray(s.conversation)){conversation.splice(0,conversation.length,...s.conversation)}chatSessionId=s.chatSessionId||null;documentContext=s.documentContext||''}catch{}}
-
+const SESSIONS_KEY = 'formsathi-anonymous-sessions-v1'
+function readSessions(){try{const rows=JSON.parse(localStorage.getItem(SESSIONS_KEY)||'[]');return Array.isArray(rows)?rows:[]}catch{return []}}
+function persistChat(){
+  try {
+    const snapshot={id:chatSessionId,conversation:[...conversation],documentContext,updatedAt:new Date().toISOString(),title:(conversation.find(m=>m.role==='user')?.content||'New conversation').slice(0,64)}
+    localStorage.setItem(STORAGE_KEY,JSON.stringify({conversation,chatSessionId,documentContext}))
+    if(chatSessionId&&(conversation.length||documentContext)){
+      const sessions=readSessions().filter(s=>s.id!==chatSessionId)
+      sessions.unshift(snapshot)
+      localStorage.setItem(SESSIONS_KEY,JSON.stringify(sessions.slice(0,30)))
+    }
+  } catch {}
+}
+function restoreChat(){
+  try {
+    const s=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}')
+    if(Array.isArray(s.conversation))conversation.splice(0,conversation.length,...s.conversation)
+    chatSessionId=s.chatSessionId||null;documentContext=s.documentContext||''
+  } catch {}
+}
 async function api(path, options = {}) {
-  const response = await fetch(API_BASE + path, { ...options, headers: { ...(options.headers || {}), ...(options.auth ? await authHeaders() : {}) } })
+  const {auth,...requestOptions}=options
+  const response = await fetch(API_BASE + path, requestOptions)
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.detail || data.message || `Request failed (${response.status})`)
   return data
@@ -106,82 +123,39 @@ export async function render({restore = true} = {}) {
   const form = document.getElementById('chat-form')
   const composer = document.querySelector('.chat-composer-wrap')
   const authBox = document.getElementById('auth-inline')
-  const showAuth = () => {
-    const session=getSession()
-    if(session?.access_token){authBox.textContent='Signed in · '+(session.user?.email||'Account');const out=document.createElement('button');out.textContent='Sign out';out.onclick=async()=>{await signOut();conversation.length=0;chatSessionId=null;documentContext='';localStorage.removeItem(STORAGE_KEY);showAuth();loadHistory()};authBox.append(' ',out);return}
-    authBox.innerHTML='Documents require sign-in. <button id=\"auth-open\">Sign in / Create account</button>'
-    authBox.querySelector('#auth-open').onclick=()=>{authBox.innerHTML='<form id=\"auth-form\"><input name=\"email\" type=\"email\" required placeholder=\"Email\"><input name=\"password\" type=\"password\" required minlength=\"6\" placeholder=\"Password\"><input name=\"name\" placeholder=\"Name (for signup)\"><button type=\"submit\">Sign in</button><button type=\"button\" id=\"signup\">Create account</button><button type=\"button\" id=\"auth-cancel\">Cancel</button><span id=\"auth-error\"></span></form>';const form=authBox.querySelector('#auth-form');form.onsubmit=async ev=>{ev.preventDefault();try{await signIn(form.email.value,form.password.value);showAuth();loadHistory()}catch(err){authBox.querySelector('#auth-error').textContent=err.message}};authBox.querySelector('#signup').onclick=async()=>{try{const d=await signUp(form.email.value,form.password.value,form.name.value);if(!d.access_token)authBox.querySelector('#auth-error').textContent='Check your email to confirm your account, then sign in.';else {showAuth();loadHistory()}}catch(err){authBox.querySelector('#auth-error').textContent=err.message}};authBox.querySelector('#auth-cancel').onclick=showAuth}
-  }
-  showAuth()
+  authBox.textContent='No account required · Your recent chats and analyzed document context are saved in this browser.'
+  authBox.classList.add('anonymous-mode')
   const historyBox=document.getElementById('chat-history')
-  let historyRequest=0
-  const loadHistory=async()=>{
-    const requestId=++historyRequest
-    historyBox.innerHTML='<div class="history-loading">Loading chats…</div>'
-    let session
-    try { session=await refreshSession() }
-    catch(error) {
-      historyBox.innerHTML=''
-      const message=document.createElement('div');message.className='history-empty'
-      message.textContent='Your sign-in session expired. Please sign in again to load saved chats.'
-      historyBox.append(message);return
-    }
-    if(!session?.access_token) {
-      historyBox.innerHTML='<div class="history-empty">Sign in to load saved chats.</div>'
-      return
-    }
-    try {
-      const data=await api('/api/v1/chat/sessions',{auth:true})
-      if(requestId!==historyRequest)return
-      historyBox.innerHTML=''
-      const sessions=Array.isArray(data.sessions)?data.sessions:[]
-      if(!sessions.length){historyBox.innerHTML='<div class="history-empty">No saved chats yet.</div>';return}
-      sessions.forEach(s=>{
-        const row=document.createElement('div');row.className='history-row'
-        const b=document.createElement('button');b.className='sidebar-item history-chat';b.title=s.title||'Saved conversation';b.textContent=s.title||'Saved conversation'
-        b.onclick=async()=>{
-          b.disabled=true
-          try {
-            const d=await api('/api/v1/chat/sessions/'+encodeURIComponent(s.id),{auth:true})
-            const msgs=Array.isArray(d.messages)?d.messages:[]
-            conversation.splice(0,conversation.length,...msgs.filter(m=>!m.content?.startsWith('[FORMSATHI_DOCUMENT_CONTEXT]')).map(m=>({role:m.role,content:m.content})))
-            chatSessionId=s.id
-            documentContext=d.document_context||msgs.filter(m=>m.content?.startsWith('[FORMSATHI_DOCUMENT_CONTEXT]')).map(m=>m.content.replace('[FORMSATHI_DOCUMENT_CONTEXT]','')).join('\\n\\n')
-            persistChat();render({restore:false})
-          } catch(err) {
-            const message=document.createElement('div');message.className='history-empty';message.textContent='Could not load conversation: '+(err.message||'Unknown error')
-            historyBox.prepend(message)
-          } finally { b.disabled=false }
-        }
-        const del=document.createElement('button');del.className='history-delete';del.title='Delete conversation';del.textContent='×'
-        del.onclick=async ev=>{
-          ev.stopPropagation()
-          if(!confirm('Delete this conversation permanently?'))return
-          row.remove()
-          try {
-            await api('/api/v1/chat/sessions/'+encodeURIComponent(s.id),{method:'DELETE',auth:true})
-            if(chatSessionId===s.id){conversation.length=0;chatSessionId=null;documentContext='';localStorage.removeItem(STORAGE_KEY);render({restore:false})}
-          } catch(err) {
-            historyBox.prepend(row)
-            const message=document.createElement('div');message.className='history-empty';message.textContent='Could not delete chat: '+(err.message||'Unknown error');historyBox.prepend(message)
-          }
-        }
-        row.append(b,del);historyBox.append(row)
-      })
-    } catch(error) {
-      if(requestId!==historyRequest)return
-      historyBox.innerHTML=''
-      const message=document.createElement('div');message.className='history-empty'
-      message.textContent='Could not load chats: '+(error.message||'Unknown error')
-      historyBox.append(message)
-    }
+  const renderHistory=()=>{
+    historyBox.innerHTML=''
+    const sessions=readSessions()
+    if(!sessions.length){historyBox.innerHTML='<div class="history-empty">Your conversations will appear here.</div>';return}
+    sessions.forEach(session=>{
+      const row=document.createElement('div');row.className='history-row'
+      const open=document.createElement('button');open.className='sidebar-item history-chat';open.textContent=session.title||'Saved conversation';open.title=session.title||'Saved conversation'
+      open.onclick=()=>{
+        conversation.splice(0,conversation.length,...(session.conversation||[]))
+        chatSessionId=session.id;documentContext=session.documentContext||''
+        persistChat();render({restore:false})
+      }
+      const del=document.createElement('button');del.className='history-delete';del.title='Delete conversation';del.textContent='×'
+      del.onclick=event=>{
+        event.stopPropagation()
+        if(!confirm('Delete this conversation from this browser?'))return
+        localStorage.setItem(SESSIONS_KEY,JSON.stringify(readSessions().filter(item=>item.id!==session.id)))
+        if(chatSessionId===session.id){conversation.length=0;chatSessionId=null;documentContext='';localStorage.removeItem(STORAGE_KEY);render({restore:false})}
+        else renderHistory()
+      }
+      row.append(open,del);historyBox.append(row)
+    })
   }
-  loadHistory()
+  renderHistory()
   if(conversation.length){document.getElementById('chat-welcome')?.remove();conversation.forEach(m=>m.role==='user'?renderUser(thread,m.content):renderAssistant(thread,m.content));thread.scrollTop=thread.scrollHeight}
 
   const send = async (text) => {
     if (!text.trim() || form.getAttribute('aria-busy') === 'true') return
     document.getElementById('chat-welcome')?.remove()
+    chatSessionId ||= crypto.randomUUID()
     renderUser(thread, text)
     conversation.push({role:'user',content:text})
     persistChat()
@@ -194,11 +168,11 @@ export async function render({restore = true} = {}) {
     try {
       const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},auth:true,body:JSON.stringify({messages:conversation.slice(-10),session_id:chatSessionId,document_context:documentContext})})
       pending.remove()
-      chatSessionId=result.session_id||chatSessionId
+      if(result.session_id)chatSessionId=result.session_id
       renderAssistant(thread,result.reply,result.sources||[])
       if(voiceActive) speak(result.reply)
       conversation.push({role:'assistant',content:result.reply})
-      persistChat()
+      persistChat();renderHistory()
     } catch(error) {
       pending.remove()
       renderAssistant(thread,`I couldn't connect right now. ${error.message}. Please try again in a moment.`)
@@ -247,36 +221,33 @@ export async function render({restore = true} = {}) {
   thread.addEventListener('click',e=>{const btn=e.target.closest('.prompt-card');if(btn){input.value=btn.firstChild.textContent.trim();input.focus({preventScroll:true})}})
   form.addEventListener('submit',e=>{e.preventDefault();const text=input.value.trim();if(!text)return;input.value='';input.style.height='auto';send(text)})
   input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,150)+'px'})
-  document.getElementById('new-chat').addEventListener('click',()=>{conversation.length=0;chatSessionId=null;documentContext='';localStorage.removeItem(STORAGE_KEY);render({restore:false})})
+  document.getElementById('new-chat').addEventListener('click',()=>{persistChat();conversation.length=0;chatSessionId=null;documentContext='';localStorage.removeItem(STORAGE_KEY);render({restore:false})})
   document.getElementById('attach-btn').addEventListener('click',()=>document.getElementById('chat-file').click())
-  const noticeAuth=()=>{authBox.scrollIntoView({behavior:'smooth',block:'center'});authBox.style.border='1px solid #a87542';authBox.textContent='Please sign in above to upload and analyze a private document.'}
   document.getElementById('chat-file').addEventListener('change',async e=>{
-    const file=e.target.files?.[0]; if(!file)return
-    if(!getSession()?.access_token){noticeAuth();e.target.value='';return}
-    const notice=document.createElement('div');notice.className='file-selected';notice.textContent='Uploading and extracting '+file.name+'…';composer.prepend(notice)
+    const file=e.target.files?.[0];if(!file)return
+    chatSessionId ||= crypto.randomUUID()
+    const notice=document.createElement('div');notice.className='file-selected';notice.textContent='Uploading '+file.name+'…';composer.prepend(notice)
     const fd=new FormData();fd.append('file',file)
     try{
-      const uploaded=await api('/api/v1/documents/upload',{method:'POST',body:fd,auth:true})
-      notice.textContent=`Uploaded: ${file.name} · ${uploaded.processing_status}. Analyzing document…`
-      const analysis=await api(`/api/v1/documents/${uploaded.document_id}/analyze`,{method:'POST',auth:true})
-      const result=analysis.result
-      const readable=result?JSON.stringify(result,null,2):'The document was processed, but no structured findings were returned.'
-      documentContext += `\n\nDocument: ${file.name}\nAnalysis status: ${analysis.status}\nExtracted findings: ${result?JSON.stringify(result):'No structured findings returned.'}`
-      documentContext = documentContext.slice(-12000)
-      persistChat()
-      const uploadUser=`Please review my uploaded document: ${file.name}`
-      const uploadAssistant=`Document analysis ${analysis.status}.\n\n${readable}\n\nPlease verify extracted information against the original document and official sources.`
-      if(!chatSessionId){const created=await api('/api/v1/chat/sessions',{method:'POST',headers:{'Content-Type':'application/json'},auth:true,body:JSON.stringify({title:file.name})});chatSessionId=created.session_id}
-      const persistedContext='[FORMSATHI_DOCUMENT_CONTEXT] Document: '+file.name+'\nAnalysis status: '+analysis.status+'\nFindings: '+(result?JSON.stringify(result):'No structured findings returned.')
-      await api('/api/v1/chat/sessions/'+chatSessionId+'/messages',{method:'POST',headers:{'Content-Type':'application/json'},auth:true,body:JSON.stringify({messages:[{role:'user',content:uploadUser},{role:'assistant',content:uploadAssistant},{role:'assistant',content:persistedContext}]})})
+      const uploaded=await api('/api/v1/documents/upload',{method:'POST',body:fd})
+      notice.textContent='Extracted '+uploaded.page_count+' page(s). Running AI analysis…'
+      const analysis=await api(`/api/v1/documents/${uploaded.document_id}/analyze`,{method:'POST'})
+      if(!analysis.result)throw new Error('The document was processed but the AI returned no structured findings.')
+      const source=await api(`/api/v1/documents/${uploaded.document_id}/content`)
+      const extracted=(source.pages||[]).map(page=>`[Page ${page.page_number}]\n${page.extracted_text||''}`).join('\n\n')
+      const findings=JSON.stringify(analysis.result,null,2)
+      documentContext=[
+        documentContext,
+        `DOCUMENT: ${file.name}\nDocument ID: ${uploaded.document_id}\nAnalysis status: ${analysis.status}\n\nEXTRACTED DOCUMENT TEXT:\n${extracted}\n\nSTRUCTURED AI ANALYSIS:\n${findings}`
+      ].filter(Boolean).join('\n\n---\n\n').slice(-15000)
+      const uploadUser=`I uploaded ${file.name}. Please use its extracted text and analysis for my follow-up questions.`
+      const uploadAssistant=`**Document analyzed successfully**\n\nFile: ${file.name}\nPages extracted: ${uploaded.page_count}\nAnalysis status: ${analysis.status}\n\n**Key findings**\n${findings}\n\nYou can now ask questions about any part of this document. The analyzed content is attached to this chat.`
       conversation.push({role:'user',content:uploadUser},{role:'assistant',content:uploadAssistant})
-      persistChat()
-      loadHistory()
-      renderUser(thread,uploadUser)
-      renderAssistant(thread,uploadAssistant)
-      notice.textContent=`Analysis finished: ${analysis.status} · ${file.name}`
+      persistChat();renderUser(thread,uploadUser);renderAssistant(thread,uploadAssistant);renderHistory()
+      notice.textContent=`Analysis complete · ${file.name} · ${uploaded.page_count} pages · ${analysis.status}`
       thread.scrollTop=thread.scrollHeight
     }catch(error){notice.textContent=`Upload/analysis failed: ${error.message}`}
     e.target.value=''
   })
+
 }

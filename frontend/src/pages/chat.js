@@ -340,7 +340,17 @@ export async function render({restore = true} = {}) {
     try{
       const uploaded=await api('/api/v1/documents/upload',{method:'POST',body:fd})
       notice.textContent='Extracted '+uploaded.page_count+' page(s). Running AI analysis…'
-      const analysis=await api(`/api/v1/documents/${uploaded.document_id}/analyze`,{method:'POST'})
+      let analysis=await api(`/api/v1/documents/${uploaded.document_id}/analyze`,{method:'POST'})
+      // Analysis now runs server-side after the HTTP response. Poll its persisted
+      // status so large documents/provider delays cannot trigger a proxy 502.
+      const startedAt=Date.now()
+      while(analysis.status==='processing'){
+        if(Date.now()-startedAt>10*60*1000)throw new Error('Analysis is taking longer than 10 minutes. Your document is saved; please check again shortly.')
+        await new Promise(resolve=>setTimeout(resolve,2000))
+        analysis=await api(`/api/v1/documents/${uploaded.document_id}/analysis`)
+        notice.textContent=`Analyzing ${file.name}… ${analysis.completed_chunks||0}/${analysis.total_chunks||0} chunks completed`
+      }
+      if(analysis.status==='failed')throw new Error(analysis.error||'AI analysis failed.')
       if(!analysis.result)throw new Error('The document was processed but the AI returned no structured findings.')
       const source=await api(`/api/v1/documents/${uploaded.document_id}/content`)
       const extracted=(source.pages||[]).map(page=>`[Page ${page.page_number}]\n${page.extracted_text||''}`).join('\n\n')

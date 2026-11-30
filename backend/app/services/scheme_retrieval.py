@@ -30,7 +30,7 @@ _CACHE: dict[str, tuple[float, list[dict]]] = {}
 _CACHE_LOCK = Lock()
 
 _SCHEME_TERMS = re.compile(
-    r"\b(scheme|yojana|scholarship|fellowship|pension|subsidy|benefit|"
+    r"\b(scheme|yojana|scholarships?|fellowships?|pension|subsidy|benefit|"
     r"government|sarkari|eligib|application|apply|deadline|documents|"
     r"financial assistance|welfare|kanyashree|lakshmir|svmcm|pm.?kisan|"
     r"ayushman|nsp|post.?matric|pre.?matric|sc.?st|obc|ews|widow|farmer)\b",
@@ -39,34 +39,54 @@ _SCHEME_TERMS = re.compile(
 
 
 def sanitize_search_query(text: str) -> str:
-    """Remove personal eligibility attributes before sending a query to search providers."""
-    value = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", " ", text or "")
-    value = re.sub(r"\b(?:\+?91[-\s]?)?[6-9]\d{9}\b", " ", value)
-    value = re.sub(r"\b\d{12}\b", " ", value)
+    """Remove personal attributes and identifiers before any external search request."""
+    value = text or ""
+
+    # Contact details and direct identifiers.
+    value = re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", " ", value)
+    value = re.sub(r"(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{9}(?!\d)", " ", value)
+    value = re.sub(r"\b\d{4}[- ]?\d{4}[- ]?\d{4}\b", " ", value)
+    value = re.sub(r"\b[A-Z]{5}\d{4}[A-Z]\b", " ", value, flags=re.I)
+
+    # Age, gender and category are personal eligibility attributes, not search intent.
     value = re.sub(
-        r"\b(?:i am|i'm|my age is|aged)\s+\d{1,2}(?:\s+years? old)?\b",
+        r"\b(?:i am|i'm|my age is|age is|aged)\s+\d{1,3}"
+        r"(?:\s*[- ]?years?\s*old)?\b",
         " ", value, flags=re.I,
     )
     value = re.sub(
-        r"\b(?:i am|i'm)\s+(?:a\s+)?(?:woman|man|female|male|girl|boy)\b",
+        r"\b(?:female|male|woman|man|girl|boy|non[- ]binary|transgender)\b",
         " ", value, flags=re.I,
     )
     value = re.sub(
-        r"\b(?:my|our|family)\s+(?:annual\s+)?income(?:\s+is|\s+of|:)?\s*(?:₹|rs\.?|inr)?\s*[\d,]+(?:\.\d+)?(?:\s*(?:lakh|lac|lakhs|l|per annum|annually))?",
+        r"\b(?:obc(?:[- ]ncl)?|sc|st|ews|scheduled caste|scheduled tribe|"
+        r"general category|minority category)\b",
         " ", value, flags=re.I,
     )
+
+    # Personal/household income amounts, including Indian comma grouping.
     value = re.sub(
-        r"\b(?:my category is|category is|i belong to|belonging to)\s+"
-        r"(?:obc|sc|st|ews|general|minority|scheduled caste|scheduled tribe)\b",
+        r"\b(?:(?:my|our)\s+)?(?:(?:family|household)\s+)?(?:annual\s+)?income"
+        r"(?:\s+is|\s+of|\s*:)?\s*(?:₹|rs\.?|inr)?\s*"
+        r"[\d,]+(?:\.\d+)?"
+        r"(?:\s*(?:rupees?|lakh|lac|lakhs|crore|per\s+(?:year|annum)|"
+        r"annually|a\s+year))?",
         " ", value, flags=re.I,
     )
-    value = re.sub(r"\b(?:obc|sc|st|ews)\b", " ", value, flags=re.I)
+
+    # Identifiers and personal contact/address fields; remove their values too.
     value = re.sub(
-        r"\b(?:aadhaar|aadhar|pan card|bank account|account number|mobile number|phone number|date of birth|dob|my name is|email|address)\b[^,.;?]*",
+        r"\b(?:aadhaar|aadhar|pan(?:\s+card)?|voter\s+id|"
+        r"passport|bank\s+account|account\s+number|ifsc|"
+        r"mobile\s+number|phone\s+number|date\s+of\s+birth|dob|"
+        r"my\s+name\s+is|email|e-mail|address|residing\s+at|"
+        r"living\s+at)\b[^,;.!?]*",
         " ", value, flags=re.I,
     )
-    value = re.sub(r"\b\d{1,2}\b", " ", value)
-    return re.sub(r"\s+", " ", value).strip()[:500]
+    # Standalone long numeric strings are likely account/ID references, not scheme terms.
+    value = re.sub(r"(?<!\d)\d{8,18}(?!\d)", " ", value)
+    value = re.sub(r"\s+", " ", value).strip()
+    return value[:500]
 
 def should_retrieve(text: str) -> bool:
     return bool(_SCHEME_TERMS.search(text or ""))
@@ -235,8 +255,12 @@ async def _get(client: httpx.AsyncClient, url: str, timeout: float) -> httpx.Res
 
 async def retrieve(query: str, *, transport: httpx.AsyncBaseTransport | None = None) -> list[dict]:
     """Return a small set of retrieved scheme sources, or [] on any retrieval failure."""
-    clean = re.sub(r"\s+", " ", (query or "")).strip()[:500]
-    if not clean or not should_retrieve(clean):
+    original = re.sub(r"\s+", " ", (query or "")).strip()[:12000]
+    if not original or not should_retrieve(original):
+        return []
+    # Privacy boundary: only this sanitized value may enter cache keys or provider params.
+    clean = sanitize_search_query(original)
+    if not clean:
         return []
     key = clean.lower()
     now = time.monotonic()

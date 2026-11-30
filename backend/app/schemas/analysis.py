@@ -115,11 +115,12 @@ class Application(StrictModel):
 
 
 class Extraction(StrictModel):
-    identification: Identification
-    eligibility: Eligibility
-    required_documents: Annotated[list[RequiredDocument], Field(min_length=1)] | None
-    application: Application
-    other_information: Facts
+    # Compatible models may omit empty sections. Missing data remains unknown.
+    identification: Identification = Field(default_factory=Identification)
+    eligibility: Eligibility = Field(default_factory=Eligibility)
+    required_documents: Annotated[list[RequiredDocument], Field(min_length=1)] | None = None
+    application: Application = Field(default_factory=Application)
+    other_information: Facts = None
 
 
 class AnalysisRecord(StrictModel):

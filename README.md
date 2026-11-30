@@ -305,3 +305,35 @@ If you are exploring the project, start with the live app, inspect the API docs,
 [Live App (Vercel)](https://form-sathi-khaki.vercel.app/) · [API](https://formsathi-api.onrender.com/) · [API Docs](https://formsathi-api.onrender.com/docs)
 
 </div>
+
+
+## Universal scheme discovery
+
+The anonymous chat can retrieve scheme information without a PDF upload. The backend
+uses a free DuckDuckGo HTML search request, then filters results to Indian government
+domains (`.gov.in`, `.nic.in`, and government domains) before opening pages. If no
+government result is found, it tries a limited institutional fallback (`.ac.in` and
+`.edu.in`); general blogs and commercial SEO domains are not used as sources.
+
+Retrieved page excerpts are supplied to the existing OpenAI-compatible chat model as
+untrusted evidence. The model is instructed to cite only sources included in the request,
+avoid invented deadlines/amounts/documents, identify unverified details, and remember
+scheme context from recent messages. The frontend displays source links, source type,
+and retrieval date.
+
+Retrieval is deliberately optional: timeouts, blocked pages, empty results, or rate limits
+fall back to the existing scheme-source directory (when configured) or a transparent
+no-live-retrieval response. A process-local cache holds normal queries for up to four
+hours and volatile eligibility/deadline/amount/document queries for twenty minutes;
+negative results are cached for five minutes. This cache is not durable across Render
+restarts. No paid search API or new database service is required.
+
+The SVMCM guideline snapshot remains a separate bundled knowledge context. Uploaded
+documents remain a third, distinct context. When sources conflict, the assistant is
+instructed to explain the conflict rather than silently combine them.
+
+**Deployment note:** the backend code changes require a redeploy of the existing
+`formsathi-api` Render service. The service was not visible in the connected Render
+workspace during this task, so the new retrieval code is committed but its live runtime
+cannot be claimed as deployed or verified until that service builds this repository's
+`main` branch (or its backend source is updated from these commits).

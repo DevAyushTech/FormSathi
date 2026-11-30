@@ -74,6 +74,15 @@ def _rate_allowed(key: str) -> bool:
         bucket.append(now)
         return True
 
+def _strip_knowledge_mirror(document_context: str, knowledge_context: str) -> str:
+    """Remove the legacy frontend mirror while keeping genuine uploaded text separate."""
+    if knowledge_context and document_context == knowledge_context:
+        return ""
+    if knowledge_context and document_context.startswith(knowledge_context + "\n\n"):
+        return document_context[len(knowledge_context) + 2:]
+    return document_context
+
+
 async def _find_sources(query: str) -> list[dict]:
     # Live official-source retrieval is independent of the optional Supabase portal catalogue.
     live = await retrieve(query)
@@ -166,14 +175,10 @@ async def chat(payload: ChatRequest, request: Request):
                 "rules as current:\n\n" + payload.knowledge_context[:16000]
             ),
         })
-    document_context = payload.document_context
     # Older deployed APIs only understand document_context. The frontend mirrors
     # bundled knowledge there until the new backend is redeployed; strip the mirror
     # here so the new backend can keep source contexts separate.
-    if payload.knowledge_context and document_context == payload.knowledge_context:
-        document_context = ""
-    elif payload.knowledge_context and document_context.startswith(payload.knowledge_context + "\n\n"):
-        document_context = document_context[len(payload.knowledge_context) + 2:]
+    document_context = _strip_knowledge_mirror(payload.document_context, payload.knowledge_context)
     if document_context.strip():
         messages.append({
             "role": "system",

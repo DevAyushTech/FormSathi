@@ -310,7 +310,7 @@ If you are exploring the project, start with the live app, inspect the API docs,
 ## Universal scheme discovery
 
 The anonymous chat can retrieve scheme information without a PDF upload. The backend
-uses a free DuckDuckGo HTML search request, then filters results to Indian government
+uses free DuckDuckGo HTML search with an independent Google HTML fallback, then filters results to Indian government
 domains (`.gov.in`, `.nic.in`, and government domains) before opening pages. If no
 government result is found, it tries a limited institutional fallback (`.ac.in` and
 `.edu.in`); general blogs and commercial SEO domains are not used as sources.

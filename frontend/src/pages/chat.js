@@ -106,8 +106,8 @@ export async function render({restore = true} = {}) {
           <div id="auth-inline" class="file-selected"></div>
           <div class="chat-connection-note"><span class="note-dot"></span> AI-powered assistance · verify important information with official sources</div>
           <form class="chat-composer" id="chat-form">
-            <button type="button" class="composer-attach" id="attach-btn" title="Attach a document">＋</button>
-            <input type="file" id="chat-file" hidden accept=".pdf,.png,.jpg,.jpeg">
+            <label class="composer-attach" for="chat-file" title="Attach a document" aria-label="Attach a document">＋</label>
+            <input type="file" id="chat-file" class="chat-file-input" accept=".pdf,.png,.jpg,.jpeg">
             <textarea id="chat-input" rows="1" placeholder="Ask FormSathi anything..." aria-label="Message FormSathi"></textarea>
             <select class="voice-language" id="voice-language" aria-label="Voice language" title="Choose voice language"><option value="en-IN">English</option><option value="hi-IN">हिन्दी</option><option value="bn-IN">বাংলা</option><option value="ta-IN">தமிழ்</option><option value="te-IN">తెలుగు</option><option value="mr-IN">मराठी</option><option value="gu-IN">ગુજરાતી</option><option value="kn-IN">ಕನ್ನಡ</option><option value="ml-IN">മലയാളം</option><option value="pa-IN">ਪੰਜਾਬੀ</option></select><button type="button" class="composer-voice" id="voice-btn" title="Start voice conversation">🎙</button>
             <button class="composer-send" type="submit" aria-label="Send message">↑</button>
@@ -316,7 +316,6 @@ export async function render({restore = true} = {}) {
   form.addEventListener('submit',e=>{e.preventDefault();const text=input.value.trim();if(!text)return;input.value='';input.style.height='auto';send(text)})
   input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,150)+'px'})
   document.getElementById('new-chat').addEventListener('click',()=>{persistChat();conversation.length=0;chatSessionId=null;documentContext='';localStorage.removeItem(STORAGE_KEY);render({restore:false})})
-  document.getElementById('attach-btn').addEventListener('click',()=>document.getElementById('chat-file').click())
   document.getElementById('chat-file').addEventListener('change',async e=>{
     const file=e.target.files?.[0];if(!file)return
     chatSessionId ||= crypto.randomUUID()

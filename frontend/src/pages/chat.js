@@ -1,3 +1,5 @@
+import { SVMCM_SOURCE_CONTEXT } from '../knowledge/svmcm.js'
+
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'https://formsathi-api.onrender.com').replace(/\/$/, '')
 
 const conversation = []
@@ -24,6 +26,16 @@ function restoreChat(){
     chatSessionId=s.chatSessionId||null;documentContext=s.documentContext||''
   } catch {}
 }
+function requestKnowledgeContext() {
+  const transcript = conversation.slice(-10).map(message => message.content).join(' ')
+  const combined = (transcript + ' ' + documentContext).toLowerCase()
+  const relevant = /\\bsvmcm\\b|swami vivekananda|merit.?cum.?means|kanyashree|\\bsvmcs?\\b/.test(combined)
+  if (!relevant) return documentContext
+  const knowledge = SVMCM_SOURCE_CONTEXT
+  const documentBudget = Math.max(0, 15500 - knowledge.length)
+  return [knowledge, documentContext.slice(0, documentBudget)].filter(Boolean).join('\\n\\n')
+}
+
 async function api(path, options = {}) {
   const response = await fetch(API_BASE + path, options)
   const data = await response.json().catch(() => ({}))
@@ -163,7 +175,7 @@ export async function render({restore = true} = {}) {
     thread.scrollTop=thread.scrollHeight
     setBusy(form,input,true)
     try {
-      const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-10),session_id:chatSessionId,document_context:documentContext})})
+      const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-10),session_id:chatSessionId,document_context:requestKnowledgeContext()})})
       pending.remove()
       if(result.session_id)chatSessionId=result.session_id
       renderAssistant(thread,result.reply,result.sources||[])

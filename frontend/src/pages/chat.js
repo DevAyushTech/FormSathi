@@ -29,11 +29,11 @@ function restoreChat(){
 function requestKnowledgeContext() {
   const transcript = conversation.slice(-10).map(message => message.content).join(' ')
   const combined = (transcript + ' ' + documentContext).toLowerCase()
-  const relevant = /\\bsvmcm\\b|swami vivekananda|merit.?cum.?means|kanyashree|\\bsvmcs?\\b/.test(combined)
+  const relevant = /\bsvmcm\b|swami vivekananda|merit.?cum.?means|kanyashree|\bsvmcs?\b/.test(combined)
   if (!relevant) return documentContext
   const knowledge = SVMCM_SOURCE_CONTEXT
   const documentBudget = Math.max(0, 15500 - knowledge.length)
-  return [knowledge, documentContext.slice(0, documentBudget)].filter(Boolean).join('\\n\\n')
+  return [knowledge, documentContext.slice(0, documentBudget)].filter(Boolean).join('\n\n')
 }
 
 async function api(path, options = {}) {

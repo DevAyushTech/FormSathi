@@ -250,3 +250,109 @@ def test_personal_eligibility_details_are_removed_before_external_search():
     assert "2,50,000" not in clean
     assert "engineering students" in clean
     assert "West Bengal" in clean
+
+
+def _capture_search_queries(query):
+    outbound = []
+
+    def handler(request):
+        if request.url.host in {"html.duckduckgo.com", "www.google.com"}:
+            outbound.append(request.url.params.get("q", ""))
+            return httpx.Response(
+                200, text="<html><body>No results</body></html>",
+                headers={"content-type": "text/html"},
+            )
+        raise AssertionError(f"Unexpected outbound host: {request.url.host}")
+
+    found = asyncio.run(retrieval.retrieve(
+        query, transport=httpx.MockTransport(handler)
+    ))
+    return outbound, found
+
+
+def test_pipeline_outbound_search_removes_personal_eligibility_details():
+    query = (
+        "I'm 19 years old, an OBC student, female, my family income is "
+        "₹2,50,000 per year, and I want scholarships in West Bengal."
+    )
+
+    outbound, found = _capture_search_queries(query)
+
+    assert found == []
+    assert outbound
+    for sent in outbound:
+        lowered = sent.lower()
+        assert "19" not in sent
+        assert "obc" not in lowered
+        assert "female" not in lowered
+        assert "2,50,000" not in sent
+        assert "250000" not in sent
+        assert "scholarships" in lowered
+        assert "west bengal" in lowered
+
+
+def test_pipeline_outbound_search_removes_phone_and_email():
+    query = (
+        "Find scholarships in West Bengal for students. "
+        "My phone number is 9876543210 and email is ayush.private@example.com."
+    )
+
+    outbound, _ = _capture_search_queries(query)
+
+    assert outbound
+    for sent in outbound:
+        assert "9876543210" not in sent
+        assert "ayush.private@example.com" not in sent
+        assert "example.com" not in sent
+        assert "scholarships" in sent.lower()
+        assert "west bengal" in sent.lower()
+
+
+def test_pipeline_outbound_search_removes_government_and_bank_identifiers():
+    query = (
+        "Scholarship scheme in West Bengal. Aadhaar 1234 5678 9012, "
+        "bank account number 1234567890123456, PAN ABCDE1234F."
+    )
+
+    outbound, _ = _capture_search_queries(query)
+
+    assert outbound
+    for sent in outbound:
+        assert "1234 5678 9012" not in sent
+        assert "1234567890123456" not in sent
+        assert "ABCDE1234F" not in sent
+        assert "scholarship" in sent.lower()
+        assert "west bengal" in sent.lower()
+
+
+def test_pipeline_preserves_normal_scheme_query_intent():
+    query = "SVMCM scholarship eligibility in West Bengal for 2026"
+
+    outbound, _ = _capture_search_queries(query)
+
+    assert outbound
+    assert all("svmcm" in sent.lower() for sent in outbound)
+    assert all("scholarship" in sent.lower() for sent in outbound)
+    assert all("west bengal" in sent.lower() for sent in outbound)
+    assert all("2026" in sent for sent in outbound)
+
+
+def test_pipeline_search_failure_does_not_log_or_return_private_query(caplog):
+    private_query = (
+        "Scholarship in West Bengal; email secret.person@example.com; "
+        "phone 9876543210; account 1234567890123456"
+    )
+
+    def handler(request):
+        raise httpx.ConnectError("provider unavailable", request=request)
+
+    found = asyncio.run(retrieval.retrieve(
+        private_query, transport=httpx.MockTransport(handler)
+    ))
+
+    assert found == []
+    captured = caplog.text
+    assert "secret.person@example.com" not in captured
+    assert "9876543210" not in captured
+    assert "1234567890123456" not in captured
+    assert private_query not in captured

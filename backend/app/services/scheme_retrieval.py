@@ -66,7 +66,7 @@ def sanitize_search_query(text: str) -> str:
 
     # Personal/household income amounts, including Indian comma grouping.
     value = re.sub(
-        r"\b(?:(?:my|our|family|household)\s+)?(?:annual\s+)?income"
+        r"\b(?:(?:my|our)\s+)?(?:(?:family|household)\s+)?(?:annual\s+)?income"
         r"(?:\s+is|\s+of|\s*:)?\s*(?:₹|rs\.?|inr)?\s*"
         r"[\d,]+(?:\.\d+)?"
         r"(?:\s*(?:rupees?|lakh|lac|lakhs|crore|per\s+(?:year|annum)|"

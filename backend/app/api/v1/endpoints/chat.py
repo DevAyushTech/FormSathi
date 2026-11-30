@@ -225,6 +225,11 @@ async def chat(payload: ChatRequest, request: Request):
     except HTTPException:
         raise
     except (httpx.TimeoutException, httpx.TransportError):
-        raise HTTPException(status_code=504, detail="The AI service timed out. Please try again.")
+        raise HTTPException(
+            status_code=504, detail="The AI service timed out. Please try again."
+        ) from None
     except (ValueError, KeyError, IndexError, TypeError):
-        raise HTTPException(status_code=502, detail="The AI service returned an invalid response.")
+        raise HTTPException(
+            status_code=502,
+            detail="The AI service returned an invalid response.",
+        ) from None

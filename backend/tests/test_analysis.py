@@ -176,6 +176,22 @@ def test_analysis_lifecycle(setup):
         (401, 502, "ai_provider_error"),
     ],
 )
+
+def test_background_analysis_returns_processing_and_persists_result(setup):
+    client, url, service, _, key = setup
+    response = client.post(url + "/analyze?background=true")
+    assert response.status_code == 202
+    initial = response.json()
+    assert initial["status"] == "processing"
+    assert initial["document_id"] == str(key)
+
+    # TestClient executes FastAPI background tasks before returning control;
+    # production clients receive the initial processing response immediately.
+    persisted = client.get(url + "/analysis").json()
+    assert persisted["status"] == "completed"
+    assert persisted["result"]["identification"]["scheme_name"][0]["value"] == "Study Grant"
+
+
 def test_provider_failures(setup, reply, status, code):
     client, url, _, replies, _ = setup
     replies.append(reply)

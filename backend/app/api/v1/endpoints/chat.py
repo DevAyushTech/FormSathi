@@ -112,7 +112,7 @@ async def _find_sources(query: str) -> list[dict]:
         return [{
             "title": item["title"], "description": item["description"],
             "official_url": item["official_url"], "is_official": True,
-            "source_type": "official_portal_directory",
+            "source_type": "official_portal_directory", "page_accessed": None,
             "retrieved_at": str(item.get("verified_at", "unknown")),
             "excerpt": item["description"],
         } for _, item in scored[:5]]

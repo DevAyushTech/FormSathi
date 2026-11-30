@@ -37,7 +37,7 @@ function requestDocumentCompatibilityContext() {
   const knowledge = requestKnowledgeContext()
   if (!knowledge) return documentContext
   const remaining = Math.max(0, 16000 - knowledge.length - 2)
-  return [knowledge, documentContext.slice(0, remaining)].filter(Boolean).join('\\n\\n')
+  return [knowledge, documentContext.slice(0, remaining)].filter(Boolean).join('\n\n')
 }
 
 

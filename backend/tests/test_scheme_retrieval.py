@@ -108,3 +108,70 @@ def test_url_allowlist_blocks_http_private_and_non_government_domains():
     assert retrieval._normalise_url("https://random-blog.example/scheme") == "https://random-blog.example/scheme"
     assert retrieval._domain_tier("https://random-blog.example/scheme") == 99
     assert retrieval._domain_tier("https://department.gov.in/scheme") == 1
+
+
+
+def test_search_rate_limit_fails_gracefully_and_caches_failure():
+    calls = 0
+
+    def handler(request):
+        nonlocal calls
+        calls += 1
+        return httpx.Response(429, text="rate limited")
+
+    transport = httpx.MockTransport(handler)
+    first = asyncio.run(retrieval.retrieve("PM Kisan scheme", transport=transport))
+    second = asyncio.run(retrieval.retrieve("PM Kisan scheme", transport=transport))
+
+    assert first == second == []
+    assert calls == 1
+
+
+def test_empty_search_results_return_no_sources():
+    calls = 0
+
+    def handler(request):
+        nonlocal calls
+        calls += 1
+        return httpx.Response(200, text="<html><body>No results</body></html>",
+                              headers={"content-type": "text/html"})
+
+    found = asyncio.run(retrieval.retrieve(
+        "Ayushman Bharat scheme", transport=httpx.MockTransport(handler)
+    ))
+
+    assert found == []
+    assert calls == 2  # Government search, then the institutional fallback.
+
+
+def test_government_redirect_to_untrusted_domain_is_blocked():
+    calls = []
+
+    def handler(request):
+        calls.append(str(request.url))
+        return httpx.Response(302, headers={"location": "https://commercial.example/collect"})
+
+    result = asyncio.run(retrieval._get(
+        httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        "https://department.gov.in/scheme",
+        2,
+    ))
+
+    assert result is None
+    assert len(calls) == 1
+
+
+def test_volatile_scheme_queries_use_shorter_cache_freshness():
+    def handler(request):
+        if request.url.host == "html.duckduckgo.com":
+            return httpx.Response(200, text=result_html(), headers={"content-type": "text/html"})
+        return httpx.Response(200, text="<p>Official eligibility information.</p>",
+                              headers={"content-type": "text/html"})
+
+    asyncio.run(retrieval.retrieve(
+        "SVMCM eligibility deadline", transport=httpx.MockTransport(handler)
+    ))
+    expires_at, _ = retrieval._CACHE["svmcm eligibility deadline"]
+    remaining = expires_at - retrieval.time.monotonic()
+
+    assert 19 * 60 <= remaining <= 20 * 60

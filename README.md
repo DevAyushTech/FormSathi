@@ -46,7 +46,7 @@ It helps users move from a document full of bureaucracy to a structured view of:
 
 ## 🏗️ System architecture
 
-The architecture below reflects the current codebase and deployment topology. The frontend and API are deployed separately; document processing and analysis are handled by the FastAPI backend.
+The architecture below reflects the current codebase and deployment topology. The Vercel frontend and Render API are deployed separately. The prototype uses browser-local anonymous chat history and instance-local anonymous document processing; it does not require Supabase Auth.
 
 ```mermaid
 flowchart TD
@@ -74,7 +74,7 @@ flowchart TD
       Analysis --> Evidence["Evidence & Schema Validation"]
     end
 
-    UI -->|Upload · Retrieve · Analyze · JWT| Documents
+    UI -->|Anonymous upload · Retrieve · Analyze| Documents
     UI -->|Health / API calls| Root
     Evidence --> Response["Structured Results + Citations + Warnings"]
     Response --> UI

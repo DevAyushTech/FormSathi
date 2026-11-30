@@ -94,20 +94,10 @@ def verify(
             or punctuation_chunk_match
         ):
             if ev.text in page.extracted_text:
-                reason = "outside_submitted_chunk"
-            elif any(ev.text in item.extracted_text for item in pages.values()):
-                reason = "wrong_page"
-            else:
-                reason = (
-                    "whitespace_difference"
-                    if normalized_quote and normalized_quote in normalized_chunk
-                    else (
-                        "possible_punctuation_difference"
-                        if punctuation_quote and punctuation_quote in punctuation_chunk
-                        else "excerpt_not_found"
-                    )
-                )
-            raise InvalidOutput(reason, path)
+                raise InvalidOutput("outside_submitted_chunk", path)
+            if any(ev.text in item.extracted_text for item in pages.values()):
+                raise InvalidOutput("wrong_page", path)
+            raise InvalidOutput("excerpt_not_found", path)
 
         exact_page_match = ev.text in page.extracted_text
         normalized_page = _normalize_evidence(page.extracted_text)

@@ -226,36 +226,33 @@ async def chat(payload: ChatRequest, request: Request, user: OptionalUser):
 
         saved_session = None
         if user:
-            try:
-                saved_session = payload.session_id or uuid4()
-                if payload.session_id:
-                    owned = db_request(
-                        user, "chat_sessions", "GET",
-                        f"id=eq.{payload.session_id}&select=id",
-                    )
-                    if not owned:
-                        raise HTTPException(status_code=404, detail="Conversation not found.")
-                else:
-                    db_request(
-                        user, "chat_sessions", "POST", "",
-                        {"id": str(saved_session), "owner_id": user.user_id,
-                         "title": payload.messages[-1].content[:80]},
-                    )
-                db_request(
-                    user, "chat_messages", "POST", "",
-                    [
-                        {"session_id": str(saved_session), "owner_id": user.user_id,
-                         "role": "user", "content": payload.messages[-1].content},
-                        {"session_id": str(saved_session), "owner_id": user.user_id,
-                         "role": "assistant", "content": reply.strip()},
-                    ],
+            saved_session = payload.session_id or uuid4()
+            if payload.session_id:
+                owned = db_request(
+                    user, "chat_sessions", "GET",
+                    f"id=eq.{payload.session_id}&select=id",
                 )
+                if not owned:
+                    raise HTTPException(status_code=404, detail="Conversation not found.")
+            else:
                 db_request(
-                    user, "chat_sessions", "PATCH", f"id=eq.{saved_session}",
-                    {"updated_at": datetime.now(UTC).isoformat()},
+                    user, "chat_sessions", "POST", "",
+                    {"id": str(saved_session), "owner_id": user.user_id,
+                     "title": payload.messages[-1].content[:80]},
                 )
-            except Exception:
-                saved_session = None
+            db_request(
+                user, "chat_messages", "POST", "",
+                [
+                    {"session_id": str(saved_session), "owner_id": user.user_id,
+                     "role": "user", "content": payload.messages[-1].content},
+                    {"session_id": str(saved_session), "owner_id": user.user_id,
+                     "role": "assistant", "content": reply.strip()},
+                ],
+            )
+            db_request(
+                user, "chat_sessions", "PATCH", f"id=eq.{saved_session}",
+                {"updated_at": datetime.now(UTC).isoformat()},
+            )
         return ChatResponse(
             reply=reply.strip(), model=c.ai_model, sources=source_items,
             session_id=saved_session,

@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
 from fastapi.routing import APIRoute
 from app.config import settings
-from app.core.auth import CurrentUser
+from app.core.auth import OptionalUser
 from app.core.document_errors import DocumentTooLarge
 from app.core.user_data import db_request, storage_upload, storage_delete
 from app.schemas.documents import DocumentContent, DocumentMetadata
@@ -39,7 +39,7 @@ def _owned(user,document_id:UUID):
     return row
 
 @router.post("/upload",status_code=201)
-def upload(file:UploadFile,service:Service,user:CurrentUser):
+def upload(file:UploadFile,service:Service,user:OptionalUser):
     logger.info('Upload request received: user=%s filename=%s content_type=%s size=%s',user.user_id,file.filename,file.content_type,file.size)
     limit=service.config.max_upload_size_bytes
     if file.size is not None and file.size>limit: raise DocumentTooLarge()
@@ -51,7 +51,8 @@ def upload(file:UploadFile,service:Service,user:CurrentUser):
     except Exception:
         logger.exception('Local document processing failed for filename=%s',file.filename)
         raise
-    if settings.environment == "test":
+    if settings.environment == "test" or user is None:
+        logger.info('Anonymous prototype upload stored in instance-local document repository: document_id=%s',metadata.document_id)
         return metadata
     record=service.repository.get(metadata.document_id)
     path=f"{user.user_id}/{metadata.document_id}/{metadata.original_filename}"
@@ -82,20 +83,20 @@ def upload(file:UploadFile,service:Service,user:CurrentUser):
     return metadata
 
 @router.get("/{document_id}")
-def metadata(document_id:UUID,user:CurrentUser,service:Service):
-    if settings.environment == "test": return service.repository.get(document_id).metadata
+def metadata(document_id:UUID,user:OptionalUser,service:Service):
+    if settings.environment == "test" or user is None: return service.repository.get(document_id).metadata
     row=_owned(user,document_id)
     payload=row.get("document_payload") or {}; return payload.get("metadata",{})
 
 @router.get("/{document_id}/content")
-def content(document_id:UUID,user:CurrentUser,service:Service):
-    if settings.environment == "test": return service.repository.get(document_id)
+def content(document_id:UUID,user:OptionalUser,service:Service):
+    if settings.environment == "test" or user is None: return service.repository.get(document_id)
     row=_owned(user,document_id)
     return row.get("document_payload")
 
 @router.delete("/{document_id}",status_code=204)
-def delete(document_id:UUID,service:Service,user:CurrentUser):
-    if settings.environment == "test":
+def delete(document_id:UUID,service:Service,user:OptionalUser):
+    if settings.environment == "test" or user is None:
         service.delete(document_id)
         return Response(status_code=204)
     row=_owned(user,document_id)

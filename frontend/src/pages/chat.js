@@ -29,7 +29,7 @@ function restoreChat(){
 function requestKnowledgeContext() {
   const transcript = conversation.slice(-10).map(message => message.content).join(' ')
   const combined = (transcript + ' ' + documentContext).toLowerCase()
-  const relevant = /\\bsvmcm\\b|swami vivekananda|merit.?cum.?means|kanyashree|\\bsvmcs?\\b/.test(combined)
+  const relevant = /\\bsvmcm\\b|swami vivekananda|merit.?cum.?means/.test(combined)
   return relevant ? SVMCM_SOURCE_CONTEXT : ''
 }
 

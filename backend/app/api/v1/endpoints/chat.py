@@ -11,8 +11,6 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.core.auth import OptionalUser, CurrentUser
-from app.core.user_data import db_request
 
 router = APIRouter(prefix="/chat", tags=["Conversational assistance"])
 _LIMIT = 15
@@ -101,65 +99,8 @@ def _find_sources(query: str) -> list[dict]:
     except (httpx.HTTPError, ValueError, TypeError):
         return []
 
-@router.post("/sessions")
-def create_session(payload: dict, user: CurrentUser):
-    title = str(payload.get("title") or "New conversation")[:80]
-    session_id = uuid4()
-    db_request(user, "chat_sessions", "POST", "", {
-        "id": str(session_id), "owner_id": user.user_id, "title": title,
-    })
-    return {"session_id": str(session_id), "title": title}
-
-@router.post("/sessions/{session_id}/messages")
-def save_session_messages(session_id: UUID, payload: dict, user: CurrentUser):
-    owned = db_request(user, "chat_sessions", "GET", f"id=eq.{session_id}&select=id")
-    if not owned:
-        raise HTTPException(status_code=404, detail="Conversation not found.")
-    messages = payload.get("messages", [])
-    if not isinstance(messages, list) or len(messages) > 10:
-        raise HTTPException(status_code=400, detail="Invalid messages.")
-    rows = []
-    for item in messages:
-        if not isinstance(item, dict) or item.get("role") not in ("user", "assistant") or not isinstance(item.get("content"), str):
-            raise HTTPException(status_code=400, detail="Invalid message.")
-        rows.append({"session_id": str(session_id), "owner_id": user.user_id,
-                     "role": item["role"], "content": item["content"][:12000]})
-    if rows:
-        db_request(user, "chat_messages", "POST", "", rows)
-    db_request(user, "chat_sessions", "PATCH", f"id=eq.{session_id}",
-               {"updated_at": datetime.now(UTC).isoformat()})
-    return {"saved": len(rows)}
-
-@router.delete("/sessions/{session_id}")
-def delete_session(session_id: UUID, user: CurrentUser):
-    owned = db_request(user, "chat_sessions", "GET", f"id=eq.{session_id}&select=id")
-    if not owned:
-        raise HTTPException(status_code=404, detail="Conversation not found.")
-    db_request(user, "chat_messages", "DELETE", f"session_id=eq.{session_id}")
-    db_request(user, "chat_sessions", "DELETE", f"id=eq.{session_id}")
-    return {"deleted": True}
-
-@router.get("/sessions")
-def list_sessions(user: CurrentUser):
-    rows = db_request(user, "chat_sessions", "GET", "select=id,title,created_at,updated_at&order=updated_at.desc&limit=50")
-    return {"sessions": rows or []}
-
-@router.get("/sessions/{session_id}")
-def read_session(session_id: UUID, user: CurrentUser):
-    rows = db_request(user, "chat_sessions", "GET", f"id=eq.{session_id}&select=id,title,created_at,updated_at")
-    if not rows:
-        raise HTTPException(status_code=404, detail="Conversation not found.")
-    messages = db_request(user, "chat_messages", "GET", f"session_id=eq.{session_id}&select=role,content,created_at&order=created_at.asc")
-    stored_messages = messages or []
-    document_context = "\n\n".join(
-        m["content"].replace("[FORMSATHI_DOCUMENT_CONTEXT]", "", 1)
-        for m in stored_messages
-        if m.get("content", "").startswith("[FORMSATHI_DOCUMENT_CONTEXT]")
-    )
-    return {"session": rows[0], "messages": stored_messages, "document_context": document_context}
-
 @router.post("", response_model=ChatResponse)
-async def chat(payload: ChatRequest, request: Request, user: OptionalUser):
+async def chat(payload: ChatRequest, request: Request):
     ip = request.client.host if request.client else "unknown"
     if not _rate_allowed(ip):
         raise HTTPException(status_code=429, detail="Rate limit reached. Please wait before trying again.")
@@ -224,38 +165,9 @@ async def chat(payload: ChatRequest, request: Request, user: OptionalUser):
         if not isinstance(reply, str) or not reply.strip():
             raise ValueError("Empty response")
 
-        saved_session = None
-        if user:
-            saved_session = payload.session_id or uuid4()
-            if payload.session_id:
-                owned = db_request(
-                    user, "chat_sessions", "GET",
-                    f"id=eq.{payload.session_id}&select=id",
-                )
-                if not owned:
-                    raise HTTPException(status_code=404, detail="Conversation not found.")
-            else:
-                db_request(
-                    user, "chat_sessions", "POST", "",
-                    {"id": str(saved_session), "owner_id": user.user_id,
-                     "title": payload.messages[-1].content[:80]},
-                )
-            db_request(
-                user, "chat_messages", "POST", "",
-                [
-                    {"session_id": str(saved_session), "owner_id": user.user_id,
-                     "role": "user", "content": payload.messages[-1].content},
-                    {"session_id": str(saved_session), "owner_id": user.user_id,
-                     "role": "assistant", "content": reply.strip()},
-                ],
-            )
-            db_request(
-                user, "chat_sessions", "PATCH", f"id=eq.{saved_session}",
-                {"updated_at": datetime.now(UTC).isoformat()},
-            )
         return ChatResponse(
             reply=reply.strip(), model=c.ai_model, sources=source_items,
-            session_id=saved_session,
+            session_id=None,
         )
     except HTTPException:
         raise

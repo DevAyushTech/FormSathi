@@ -33,6 +33,14 @@ function requestKnowledgeContext() {
   return relevant ? SVMCM_SOURCE_CONTEXT : ''
 }
 
+function requestDocumentCompatibilityContext() {
+  const knowledge = requestKnowledgeContext()
+  if (!knowledge) return documentContext
+  const remaining = Math.max(0, 16000 - knowledge.length - 2)
+  return [knowledge, documentContext.slice(0, remaining)].filter(Boolean).join('\\n\\n')
+}
+
+
 async function api(path, options = {}) {
   const response = await fetch(API_BASE + path, options)
   const data = await response.json().catch(() => ({}))
@@ -174,7 +182,7 @@ export async function render({restore = true} = {}) {
     thread.scrollTop=thread.scrollHeight
     setBusy(form,input,true)
     try {
-      const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-20),session_id:chatSessionId,document_context:documentContext,knowledge_context:requestKnowledgeContext()})})
+      const result=await api('/api/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-20),session_id:chatSessionId,document_context:requestDocumentCompatibilityContext(),knowledge_context:requestKnowledgeContext()})})
       pending.remove()
       if(result.session_id)chatSessionId=result.session_id
       renderAssistant(thread,result.reply,result.sources||[])

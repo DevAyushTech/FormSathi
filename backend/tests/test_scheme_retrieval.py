@@ -1,6 +1,7 @@
 import asyncio
 
 import httpx
+import pymupdf
 import pytest
 
 from app.services import scheme_retrieval as retrieval
@@ -175,3 +176,28 @@ def test_volatile_scheme_queries_use_shorter_cache_freshness():
     remaining = expires_at - retrieval.time.monotonic()
 
     assert 19 * 60 <= remaining <= 20 * 60
+
+
+
+def test_official_pdf_notification_is_text_extracted_with_page_numbers():
+    with pymupdf.open() as document:
+        page = document.new_page()
+        page.insert_text((72, 72), "Scholarship eligibility: family income below the notified ceiling.")
+        pdf_bytes = document.tobytes()
+
+    def handler(request):
+        if request.url.host == "html.duckduckgo.com":
+            return httpx.Response(
+                200,
+                text=result_html("https://department.gov.in/notice.pdf"),
+                headers={"content-type": "text/html"},
+            )
+        return httpx.Response(200, content=pdf_bytes, headers={"content-type": "application/pdf"})
+
+    found = asyncio.run(retrieval.retrieve(
+        "scholarship eligibility", transport=httpx.MockTransport(handler)
+    ))
+
+    assert len(found) == 1
+    assert "[Page 1]" in found[0]["excerpt"]
+    assert "Scholarship eligibility" in found[0]["excerpt"]

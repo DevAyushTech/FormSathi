@@ -38,6 +38,30 @@ _SCHEME_TERMS = re.compile(
 )
 
 
+def sanitize_search_query(text: str) -> str:
+    """Remove personal eligibility attributes before sending a query to search providers."""
+    value = re.sub(r"[\\w.+-]+@[\\w.-]+\\.[A-Za-z]{2,}", " ", text or "")
+    value = re.sub(r"\\b(?:\\+?91[-\\s]?)?[6-9]\\d{9}\\b", " ", value)
+    value = re.sub(r"\\b\\d{12}\\b", " ", value)
+    value = re.sub(
+        r"\\b(?:i am|i'm|my age is|aged)\\s+\\d{1,2}(?:\\s+years? old)?\\b",
+        " ", value, flags=re.I,
+    )
+    value = re.sub(
+        r"\\b(?:my|our|family)\\s+(?:annual\\s+)?income(?:\\s+is|\\s+of|:)?\\s*(?:₹|rs\\.?|inr)?\\s*[\\d,]+(?:\\s*(?:lakh|lac| lakhs| l|per annum|annually))?",
+        " ", value, flags=re.I,
+    )
+    value = re.sub(
+        r"\\b(?:my category is|category is|i belong to|belonging to)\\s+"
+        r"(?:obc|sc|st|ews|general|minority|scheduled caste|scheduled tribe)\\b",
+        " ", value, flags=re.I,
+    )
+    value = re.sub(r"\\b(?:obc|sc|st|ews)\\b", " ", value, flags=re.I)
+    value = re.sub(r"\\b(?:aadhaar|aadhar|pan card|bank account|account number|mobile number|phone number)\\b[^,.;?]*", " ", value, flags=re.I)
+    value = re.sub(r"\\b\\d{1,2}\\b", " ", value)
+    return re.sub(r"\\s+", " ", value).strip()[:500]
+
+
 def should_retrieve(text: str) -> bool:
     return bool(_SCHEME_TERMS.search(text or ""))
 

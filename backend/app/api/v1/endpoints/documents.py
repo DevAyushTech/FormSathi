@@ -5,7 +5,6 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response, Upload
 from fastapi.routing import APIRoute
 from app.config import settings
 from app.core.document_errors import DocumentTooLarge
-from app.schemas.documents import DocumentContent, DocumentMetadata
 from app.services.documents import DocumentService, document_service
 
 logger=logging.getLogger('formsathi.upload')
